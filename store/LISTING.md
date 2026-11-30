@@ -6,6 +6,7 @@
 - 분류 · 유틸리티 및 도구
 - 설명 · 세션미터는 Claude, Codex, Gemini, Antigravity IDE의 구독 한도와 초기화 시각을 Windows 트레이, 데스크톱 위젯, 통계 창에서 표시합니다. 위젯은 서비스별로 표시하거나 하나의 격자에 배치할 수 있습니다. 통계에서 사용 이력을 조회하고, 정해 둔 사용률에 도달하면 Windows 알림을 받을 수 있습니다.
 - 연결 · Claude, Codex, Gemini 조회에는 해당 서비스 계정 연결이 필요합니다. Antigravity 조회에는 로컬 IDE 또는 agy CLI가 필요합니다. 서비스 사업자가 제공하는 공식 앱이나 공식 연동은 아닙니다.
+- 새로운 기능 · 부팅할 때 앱이 두 번 이상 자동 실행되면 설정 창이 열리던 문제를 고쳤습니다.
 
 ## English
 
@@ -13,30 +14,31 @@
 - Category · Utilities & tools
 - Description · SessionMeter displays subscription quotas and reset times for Claude, Codex, Gemini, and Antigravity IDE. Open a widget for each service or arrange multiple services in one desktop grid. The statistics window shows usage history, and Windows notifications alert you at selected usage thresholds.
 - Connections · Connect your own Claude, Codex, or Gemini account to view its quota. Antigravity monitoring uses the local IDE or the installed agy CLI. This is an independent app and uses unofficial service integrations.
+- Release notes · Fixed an issue where Settings opened when the app was launched more than once at startup.
 
 ## 日本語
 
 - Product name: SessionMeter
 - Description: Claude、Codex、Gemini、Antigravity IDE のサブスクリプション使用枠とリセット時刻を、Windows のタスクトレイ、デスクトップウィジェット、統計ウィンドウで確認できます。ウィジェットを1つのウィンドウにまとめ、使用履歴を確認し、設定した使用率に達すると通知を受け取れます。Claude、Codex、Gemini には各サービスへのログインが必要です。Antigravity はローカルの IDE または agy CLI を使用します。SessionMeter は非公式の連携を使用する独立したアプリです。
-- Release notes: 日本語、中国語（簡体字）、ドイツ語、スペイン語を追加しました。設定から6つの言語を選べます。
+- Release notes: 起動時にアプリが複数回起動されると設定画面が開く問題を修正しました。
 
 ## 简体中文
 
 - Product name: SessionMeter
 - Description: 在 Windows 系统托盘、桌面小组件和统计窗口中查看 Claude、Codex、Gemini 和 Antigravity IDE 的订阅配额及重置时间。可以将小组件合并到同一窗口、查看用量历史，并在达到设定的使用比例时收到通知。Claude、Codex 和 Gemini 需要登录各自的服务。Antigravity 使用本地 IDE 或 agy CLI。SessionMeter 是一款使用非官方集成的独立应用。
-- Release notes: 新增日语、简体中文、德语和西班牙语。可在设置中选择六种语言。
+- Release notes: 修复了开机时应用被多次启动会打开设置窗口的问题。
 
 ## Deutsch
 
 - Product name: SessionMeter
 - Description: Zeige Abonnementkontingente und Zurücksetzungszeiten für Claude, Codex, Gemini und Antigravity IDE im Windows-Infobereich, in Desktop-Widgets und in der Statistik an. Gruppiere Widgets in einem Fenster, sieh dir den Nutzungsverlauf an und lass dich bei festgelegten Grenzwerten benachrichtigen. Für Claude, Codex und Gemini ist eine Anmeldung beim jeweiligen Dienst nötig. Antigravity verwendet die lokale IDE oder die agy-CLI. SessionMeter ist eine unabhängige App mit inoffiziellen Integrationen.
-- Release notes: Japanisch, vereinfachtes Chinesisch, Deutsch und Spanisch sind neu. In den Einstellungen stehen sechs Sprachen zur Auswahl.
+- Release notes: Behoben: Die Einstellungen öffneten sich, wenn die App beim Systemstart mehrfach gestartet wurde.
 
 ## Español
 
 - Product name: SessionMeter
 - Description: Consulta las cuotas de suscripción y los horarios de restablecimiento de Claude, Codex, Gemini y Antigravity IDE en la bandeja de Windows, los widgets del escritorio y la ventana de estadísticas. Agrupa los widgets en una ventana, revisa el historial de uso y recibe avisos al alcanzar los umbrales configurados. Claude, Codex y Gemini requieren iniciar sesión en el servicio correspondiente. Antigravity usa el IDE local o la CLI agy. SessionMeter es una aplicación independiente con integraciones no oficiales.
-- Release notes: Se añadieron japonés, chino simplificado, alemán y español. Puedes elegir entre seis idiomas en Ajustes.
+- Release notes: Se corrigió que se abriera Ajustes cuando la aplicación se iniciaba más de una vez al arrancar el equipo.
 
 ## 공통 정보
 
