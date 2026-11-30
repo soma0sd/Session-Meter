@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [1.8.1] - 2026-11-30
+
+### Fixed
+
+- Settings no longer opens when the app is launched more than once at startup. A second launch within two minutes of the first is ignored; Settings stays available from the tray menu and the widget.
+
 ## [1.8.0] - 2026-11-26
 
 ### Added
