@@ -25,11 +25,22 @@ mod update;
 mod usage;
 mod windows;
 
+use std::time::{Duration, Instant};
+
 use tauri::{Manager, WindowEvent};
 
 use state::AppState;
 
 const MICROSOFT_STORE_BUILD: bool = cfg!(all(windows, feature = "microsoft-store"));
+
+/// Boot can start the app more than once (Store StartupTask, Run key, Startup-folder shortcut,
+/// possibly spread over a minute or so). A second launch that soon after the first one is treated
+/// as such a duplicate and stays silent; the tray menu and widget still open Settings.
+const DUPLICATE_LAUNCH_GRACE: Duration = Duration::from_secs(120);
+
+fn second_launch_opens_settings(first_instance_uptime: Duration) -> bool {
+    first_instance_uptime >= DUPLICATE_LAUNCH_GRACE
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -57,10 +68,13 @@ pub fn run() {
         return;
     }
 
+    let started = Instant::now();
     let builder = tauri::Builder::default()
         // Register single-instance FIRST so a second launch focuses the existing app.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            windows::open_settings(app);
+        .plugin(tauri_plugin_single_instance::init(move |app, _argv, _cwd| {
+            if second_launch_opens_settings(started.elapsed()) {
+                windows::open_settings(app);
+            }
         }))
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_notification::init())
@@ -229,3 +243,15 @@ fn heal_autostart(app: &tauri::AppHandle) {
 
 #[cfg(debug_assertions)]
 fn heal_autostart(_app: &tauri::AppHandle) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn second_launch_is_silent_only_during_startup() {
+        assert!(!second_launch_opens_settings(Duration::from_secs(0)));
+        assert!(!second_launch_opens_settings(Duration::from_secs(119)));
+        assert!(second_launch_opens_settings(Duration::from_secs(120)));
+    }
+}
