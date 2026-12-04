@@ -42,6 +42,23 @@ pub fn tray_menu_bounds(area: Rect, x: i32, y: i32, w: u32, h: u32) -> Rect {
     }
 }
 
+/// Place a menu opened from a widget: just below the widget when it fits in the work area,
+/// otherwise just above it, with the right edges aligned and never covering the widget.
+pub fn widget_menu_bounds(area: Rect, widget: Rect, w: u32, h: u32) -> Rect {
+    const GAP: i64 = 4;
+    let w = i64::from(w).min(area.w);
+    let h = i64::from(h).min(area.h);
+    let below = widget.bottom() + GAP;
+    let above = widget.y - GAP - h;
+    let top = if below + h <= area.bottom() || above < area.y { below } else { above };
+    Rect {
+        x: (widget.right() - w).clamp(area.x, area.right() - w),
+        y: top.clamp(area.y, area.bottom() - h),
+        w,
+        h,
+    }
+}
+
 /// Count visible pixels once, even when work areas overlap. Each vertical strip has a
 /// constant set of covering work areas; merge their clipped vertical intervals.
 fn visible_area(window: Rect, areas: &[Rect]) -> i64 {
@@ -148,6 +165,15 @@ mod tests {
 
     fn side_by_side() -> [Rect; 2] {
         [Rect::new(0, 0, 1920, 1040), Rect::new(1920, 0, 1920, 1040)]
+    }
+
+    #[test]
+    fn widget_menu_opens_below_when_it_fits_and_above_at_the_bottom() {
+        let area = Rect::new(0, 0, 1920, 1040);
+        let top = widget_menu_bounds(area, Rect::new(500, 100, 600, 40), 196, 170);
+        assert_eq!((top.x, top.y), (904, 144));
+        let bottom = widget_menu_bounds(area, Rect::new(500, 990, 600, 40), 196, 170);
+        assert_eq!((bottom.x, bottom.y), (904, 816));
     }
 
     #[test]

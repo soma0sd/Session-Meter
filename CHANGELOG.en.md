@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [1.10.0] - 2026-12-04
+
+### Added
+
+- A compact widget style, "Icons Only, One Line". Each service is one line of icon plus segmented gauge, and the widget header is gone: its tools live in a kebab (⋮) menu. When every docked service uses it, columns fit their content, which cuts the widget area sharply for four services. A secondary value equal to the primary one is left out.
+- The kebab menu opens in its own window beside the widget, so it no longer flickers when the widget sits at the bottom of the screen. Always on top and move lock can be toggled from it, and pressing the kebab again closes the menu.
+
 ## [1.9.0] - 2026-12-04
 
 ### Added

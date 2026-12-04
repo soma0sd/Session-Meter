@@ -17,6 +17,7 @@
     setMoveLock,
     setDockAlwaysOnTop,
     setDockMoveLock,
+    openWidgetMenu,
     getUpdateState,
     installUpdate,
     widgetConfig,
@@ -27,7 +28,7 @@
     type WidgetConfig,
   } from "../lib/ipc";
   import ServiceCell from "./ServiceCell.svelte";
-  import { colorsFor, serviceIcons } from "../lib/widgetStyles/types";
+  import { DEFAULT_STYLE, colorsFor, isIconLine, serviceIcons } from "../lib/widgetStyles/types";
 
   // The window is sized to the panel content; this caps how wide a long label can push one
   // service's cell. The docked window allows this much per column.
@@ -98,6 +99,12 @@
     isGroup ? Math.max(1, Math.min(settings?.dock.columns ?? 1, Math.max(1, cells.length))) : 1,
   );
   const maxW = $derived(MAX_CELL_W * columns);
+  // Icon-only layout: every cell uses the icon-only style, so the header row goes away (the
+  // tools live in the kebab menu at the end of the line) and columns size to their content.
+  const ultra = $derived(
+    cells.length > 0 &&
+      cells.every((svc) => isIconLine(cellConfig(svc).style || DEFAULT_STYLE)),
+  );
   // The window-level toggles come from the docked group's own config in group mode, and from
   // the service's widget config otherwise.
   const alwaysOnTop = $derived(
@@ -134,7 +141,7 @@
   // Show the icon row inline when the content is wide enough; otherwise collapse to a menu.
   // Deliberately a function of the *content* width alone: it must not see the panel width, or
   // the header's own width would feed back into the judgement (see `.content` in the styles).
-  const collapsed = $derived(contentWidth > 0 && contentWidth < ICON_ROW_MIN);
+  const collapsed = $derived(ultra || (contentWidth > 0 && contentWidth < ICON_ROW_MIN));
 
   let panelEl: HTMLElement | undefined;
   let menuEl = $state<HTMLElement | undefined>(undefined);
@@ -408,6 +415,12 @@
 
   function toggleMenu(e: MouseEvent) {
     e.stopPropagation();
+    // The one-line layout opens the menu in its own window beside the widget (see
+    // `windows::open_widget_menu`), so this window never has to resize for it.
+    if (ultra) {
+      void openWidgetMenu().catch(() => {});
+      return;
+    }
     menuReady = false;
     menuOpen = !menuOpen;
   }
@@ -465,11 +478,39 @@
   <div
     class="panel"
     class:group={isGroup}
+    class:ultra
     bind:this={panelEl}
-    style:max-width="{maxW}px"
+    style:max-width={ultra ? "none" : `${maxW}px`}
     style:--m1={serviceColors?.m1}
     style:--m2={serviceColors?.m2}
     onpointerdown={startDrag}>
+    {#snippet kebabButton()}
+      <button
+        class="kebab"
+        class:on={menuOpen}
+        class:alert={ultra && updateInfo?.available}
+        bind:this={menuButton}
+        title={$t("common.settings")}
+        aria-label={$t("common.settings")}
+        aria-expanded={menuOpen}
+        onclick={toggleMenu}>{@html KEBAB}</button>
+    {/snippet}
+    {#snippet toolButtons()}
+      {#if updateInfo?.available}
+        <button
+          class="tool update"
+          disabled={updating}
+          title={$t("widget.update", { version: updateInfo.version })}
+          aria-label={$t("widget.update", { version: updateInfo.version })}
+          onclick={doUpdate}>{@html UPDATE}</button>
+      {/if}
+      <button class="tool" title={$t("common.stats")} aria-label={$t("common.stats")} onclick={openStats}>{@html STATS}</button>
+      <button class="tool" title={$t("widgetStyle.title")} aria-label={$t("widgetStyle.title")} onclick={openStyle}>{@html PALETTE}</button>
+      <button class="tool" title={$t("common.settings")} aria-label={$t("common.settings")} onclick={openSettings}>{@html GEAR}</button>
+      <button class="tool" class:active={alwaysOnTop} title={$t("widget.alwaysOnTop")} aria-label={$t("widget.alwaysOnTop")} onclick={toggleAoT}>{@html PIN}</button>
+      <button class="tool" class:active={moveLocked} title={$t("widget.moveLock")} aria-label={$t("widget.moveLock")} onclick={toggleLock}>{@html moveLocked ? LOCK : UNLOCK}</button>
+    {/snippet}
+    {#if !ultra}
     <header>
       <span class="title">
         {#if isGroup}
@@ -480,34 +521,14 @@
         {/if}
       </span>
       {#if collapsed}
-        <button
-          class="kebab"
-          class:on={menuOpen}
-          bind:this={menuButton}
-          title={$t("common.settings")}
-          aria-label={$t("common.settings")}
-          aria-expanded={menuOpen}
-          onclick={toggleMenu}>{@html KEBAB}</button>
+        {@render kebabButton()}
       {:else}
-        <div class="tools">
-          {#if updateInfo?.available}
-            <button
-              class="tool update"
-              disabled={updating}
-              title={$t("widget.update", { version: updateInfo.version })}
-              aria-label={$t("widget.update", { version: updateInfo.version })}
-              onclick={doUpdate}>{@html UPDATE}</button>
-          {/if}
-          <button class="tool" title={$t("common.stats")} aria-label={$t("common.stats")} onclick={openStats}>{@html STATS}</button>
-          <button class="tool" title={$t("widgetStyle.title")} aria-label={$t("widgetStyle.title")} onclick={openStyle}>{@html PALETTE}</button>
-          <button class="tool" title={$t("common.settings")} aria-label={$t("common.settings")} onclick={openSettings}>{@html GEAR}</button>
-          <button class="tool" class:active={alwaysOnTop} title={$t("widget.alwaysOnTop")} aria-label={$t("widget.alwaysOnTop")} onclick={toggleAoT}>{@html PIN}</button>
-          <button class="tool" class:active={moveLocked} title={$t("widget.moveLock")} aria-label={$t("widget.moveLock")} onclick={toggleLock}>{@html moveLocked ? LOCK : UNLOCK}</button>
-        </div>
+        <div class="tools">{@render toolButtons()}</div>
       {/if}
     </header>
+    {/if}
 
-    {#if collapsed && menuOpen}
+    {#if collapsed && menuOpen && !ultra}
       <div class="menu" class:up={menuSide === "up"} class:inside={menuSide === "inside"} bind:this={menuEl}
         style:max-height={menuMaxHeight === undefined ? undefined : `${menuMaxHeight}px`}
         style:visibility={menuReady ? undefined : "hidden"}>
@@ -537,7 +558,7 @@
     <!-- One cell per service. The docked window packs them row-major into `columns` columns of
          equal width (the widest cell sets it) and rows of equal height, so the cells line up
          with no per-window size bookkeeping. -->
-    <div class="content" class:grid={isGroup} style:--cols={columns} bind:this={contentEl}>
+    <div class="content" class:grid={isGroup} class:ultra style:--cols={columns} bind:this={contentEl}>
       {#each cells as svc, i (svc)}
         <ServiceCell
           service={svc}
@@ -552,6 +573,7 @@
         <div class="empty">{$t("common.loading")}</div>
       {/if}
     </div>
+    {#if ultra}{@render kebabButton()}{/if}
   </div>
 </div>
 
@@ -583,6 +605,21 @@
   .panel.group header {
     padding: 0 6px;
     margin-bottom: 4px;
+  }
+  /* Icon-only layout: one line, no header; the kebab closes the line and unfolds the tools. */
+  .panel.ultra {
+    flex-direction: row;
+    align-items: center;
+    padding: 1px 4px 1px 0;
+  }
+  .panel.ultra .content {
+    align-self: center;
+  }
+  .panel.ultra .kebab {
+    margin-left: 2px;
+  }
+  .kebab.alert {
+    color: rgb(var(--accent));
   }
   header {
     display: flex;
@@ -731,6 +768,11 @@
        max-content width across `1fr` tracks), every row as tall as the tallest one. */
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     grid-auto-rows: 1fr;
+  }
+  .content.grid.ultra {
+    /* Columns hug their own readout instead of sharing the widest one's width. */
+    grid-template-columns: repeat(var(--cols), auto);
+    grid-auto-rows: auto;
   }
   .empty {
     text-align: center;

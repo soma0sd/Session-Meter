@@ -316,6 +316,7 @@ const STYLE_IDS: &[&str] = &[
     "ring-dot-compact",
     "segment-battery-compact",
     "number-only-compact",
+    "icon-line-compact",
 ];
 
 /// Styles removed from the catalog, as (old id prefix, replacement id prefix). The variant suffix

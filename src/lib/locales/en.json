@@ -62,6 +62,7 @@
   "style.ringDot.compact": "Ring Dot (Compact)",
   "style.segmentBattery.compact": "Segment Battery (Compact)",
   "style.numberOnly.compact": "Number Only (Compact)",
+  "style.iconLine.compact": "Icons Only, One Line (Compact)",
   "dock.tabTitle": "Placement",
   "dock.enable": "Dock widgets together",
   "dock.columns": "Columns",

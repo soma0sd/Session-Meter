@@ -62,6 +62,7 @@
   "style.ringDot.compact": "Mini anillo (compacto)",
   "style.segmentBattery.compact": "Batería segmentada (compacto)",
   "style.numberOnly.compact": "Solo números (compacto)",
+  "style.iconLine.compact": "Solo iconos, una línea (compacto)",
   "dock.tabTitle": "Distribución",
   "dock.enable": "Agrupar widgets",
   "dock.columns": "Columnas",

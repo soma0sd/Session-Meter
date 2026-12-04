@@ -23,6 +23,13 @@ const TRAY_MENU_WIDTH: f64 = 196.0;
 pub struct TrayMenu {
     anchor: Option<PhysicalPosition<i32>>,
     height: u32,
+    /// Set while the menu was opened from a widget's kebab: that widget's window label and its
+    /// physical bounds `(x, y, w, h)`. The menu sits next to those bounds instead of at `anchor`.
+    widget: Option<(String, (i32, i32, i32, i32))>,
+    /// When the menu last hid itself because it lost focus. A press on the kebab that opened
+    /// it first takes focus away (hiding the menu) and then reaches the page as a click; this
+    /// lets that click close the menu instead of reopening it.
+    hidden_at: Option<std::time::Instant>,
 }
 
 impl Default for TrayMenu {
@@ -30,6 +37,8 @@ impl Default for TrayMenu {
         Self {
             anchor: None,
             height: 164,
+            widget: None,
+            hidden_at: None,
         }
     }
 }
@@ -617,7 +626,12 @@ pub fn reconcile_widget_visibility(app: &AppHandle) {
     }
 }
 
-fn place_tray_menu(win: &tauri::WebviewWindow, anchor: PhysicalPosition<i32>, height: u32) {
+fn place_tray_menu(
+    win: &tauri::WebviewWindow,
+    anchor: PhysicalPosition<i32>,
+    height: u32,
+    widget: Option<(i32, i32, i32, i32)>,
+) {
     let Some(monitor) = win
         .monitor_from_point(f64::from(anchor.x), f64::from(anchor.y))
         .ok()
@@ -632,13 +646,16 @@ fn place_tray_menu(win: &tauri::WebviewWindow, anchor: PhysicalPosition<i32>, he
         return;
     }
     let scale = monitor.scale_factor();
-    let bounds = placement::tray_menu_bounds(
-        area,
-        anchor.x,
-        anchor.y,
+    let (menu_w, menu_h) = (
         (TRAY_MENU_WIDTH * scale).ceil() as u32,
         (f64::from(height) * scale).ceil() as u32,
     );
+    let bounds = match widget {
+        Some((wx, wy, ww, wh)) => {
+            placement::widget_menu_bounds(area, Rect::new(wx, wy, ww, wh), menu_w, menu_h)
+        }
+        None => placement::tray_menu_bounds(area, anchor.x, anchor.y, menu_w, menu_h),
+    };
     let position = PhysicalPosition::new(bounds.x as i32, bounds.y as i32);
     let size = PhysicalSize::new(bounds.w as u32, bounds.h as u32);
     // Move first so Windows applies the destination monitor's DPI before sizing.
@@ -654,12 +671,16 @@ fn place_tray_menu(win: &tauri::WebviewWindow, anchor: PhysicalPosition<i32>, he
 pub fn show_menu_at(app: &AppHandle, x: f64, y: f64) {
     if let (Some(win), Some(state)) = (app.get_webview_window("menu"), app.try_state::<AppState>()) {
         let anchor = PhysicalPosition::new(x.round() as i32, y.round() as i32);
-        let height = {
+        let (height, widget) = {
             let mut menu = state.tray_menu.lock().unwrap();
             menu.anchor = Some(anchor);
-            menu.height
+            // A tray click always opens the app menu, never a widget's.
+            if menu.widget.take().is_some() {
+                let _ = app.emit("menu://context", Option::<String>::None);
+            }
+            (menu.height, None)
         };
-        place_tray_menu(&win, anchor, height);
+        place_tray_menu(&win, anchor, height, widget);
         let _ = win.show();
         let _ = win.set_focus();
         // A tray right-click leaves the shell as the foreground process, so Windows
@@ -675,17 +696,85 @@ pub fn fit_tray_menu(win: tauri::WebviewWindow, state: tauri::State<'_, AppState
         return;
     }
     let height = height.clamp(30, 1000);
-    let anchor = {
+    let (anchor, widget) = {
         let mut menu = state.tray_menu.lock().unwrap();
         if menu.height == height {
             return;
         }
         menu.height = height;
-        menu.anchor
+        (menu.anchor, menu.widget.as_ref().map(|(_, rect)| *rect))
     };
     if let Some(anchor) = anchor.filter(|_| win.is_visible().unwrap_or(false)) {
-        place_tray_menu(&win, anchor, height);
+        place_tray_menu(&win, anchor, height, widget);
     }
+}
+
+/// Remember that the menu just hid itself on focus loss (see `TrayMenu::hidden_at`).
+pub fn note_menu_hidden(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.tray_menu.lock().unwrap().hidden_at = Some(std::time::Instant::now());
+    }
+}
+
+/// Open the menu next to the calling widget window (its kebab button). A popover inside the
+/// widget would have to grow the window, and at the bottom of the screen that means moving it
+/// up while the page repaints a frame late, which flickers; a separate window avoids both.
+/// The menu page rebuilds itself for `menu://context` (one extra row or two), so the show is
+/// deferred a moment to let it measure its new height first.
+#[tauri::command]
+pub fn open_widget_menu(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), String> {
+    let label = window.label().to_string();
+    if !is_widget_window(&label) {
+        return Err("not a widget window".into());
+    }
+    // The kebab was pressed while this widget's menu was open: that press already took focus
+    // from the menu, which hid it, so finish the toggle by not showing it again.
+    {
+        let mut menu = state.tray_menu.lock().unwrap();
+        let just_closed = menu
+            .hidden_at
+            .take()
+            .is_some_and(|t| t.elapsed() < Duration::from_millis(400));
+        if just_closed && menu.widget.as_ref().is_some_and(|(l, _)| *l == label) {
+            return Ok(());
+        }
+    }
+    let pos = window.outer_position().map_err(|e| e.to_string())?;
+    let size = window.outer_size().map_err(|e| e.to_string())?;
+    {
+        let mut menu = state.tray_menu.lock().unwrap();
+        menu.anchor = Some(PhysicalPosition::new(pos.x, pos.y));
+        menu.widget = Some((label.clone(), (pos.x, pos.y, size.width as i32, size.height as i32)));
+    }
+    let _ = app.emit("menu://context", Some(label));
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || show_widget_menu(&app));
+    });
+    Ok(())
+}
+
+fn show_widget_menu(app: &AppHandle) {
+    let (Some(win), Some(state)) = (app.get_webview_window("menu"), app.try_state::<AppState>()) else {
+        return;
+    };
+    let (anchor, height, widget) = {
+        let menu = state.tray_menu.lock().unwrap();
+        (menu.anchor, menu.height, menu.widget.as_ref().map(|(_, rect)| *rect))
+    };
+    let (Some(anchor), Some(widget)) = (anchor, widget) else {
+        return;
+    };
+    place_tray_menu(&win, anchor, height, Some(widget));
+    let _ = win.show();
+    let _ = win.set_focus();
+    force_foreground(&win);
 }
 
 /// Force a window to the foreground even when another process (the shell, on a tray
