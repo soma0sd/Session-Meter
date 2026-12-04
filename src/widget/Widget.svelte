@@ -17,7 +17,6 @@
     setMoveLock,
     setDockAlwaysOnTop,
     setDockMoveLock,
-    setWidgetHeadlineGroup,
     getUpdateState,
     installUpdate,
     widgetConfig,
@@ -393,19 +392,6 @@
     }
   }
 
-  // Antigravity only: pick which model group its cell's headline shows.
-  async function pickGroup(service: string, group: "gemini" | "3p") {
-    if (!settings) return;
-    const cur = widgetConfig(settings, service);
-    if (cur.headline_group === group) return;
-    settings.widgets = { ...settings.widgets, [service]: { ...cur, headline_group: group } };
-    try {
-      await setWidgetHeadlineGroup(service, group);
-    } catch {
-      /* preview */
-    }
-  }
-
   // The whole window - one service's, or the docked group's - is a single OS window, so a
   // native drag moves everything in it together.
   function startDrag(e: PointerEvent) {
@@ -560,8 +546,7 @@
           {now}
           titled={isGroup}
           sepLeft={isGroup && i % columns !== 0}
-          sepTop={isGroup && i >= columns}
-          onPickGroup={(g) => void pickGroup(svc, g)} />
+          sepTop={isGroup && i >= columns} />
       {/each}
       {#if cells.length === 0}
         <div class="empty">{$t("common.loading")}</div>

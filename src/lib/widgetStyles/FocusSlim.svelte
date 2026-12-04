@@ -13,7 +13,6 @@
     secondaryResetMs,
     primaryLabel,
     secondaryLabel,
-    extra,
   }: WidgetStyleProps = $props();
 
   // The fill (and the number) follow the remaining/used toggle.
@@ -49,17 +48,15 @@
     </div>
     <div class="bar thick"><div class="fill p" style="width:{pShown}%"></div></div>
     {#if hasSecondary}
-      <div class="bar thin"><div class="fill s" style="width:{sShown}%"></div></div>
-    {/if}
-    <div class="crow small" class:single={!hasSecondary}>
-      {#if hasSecondary}
+      <div class="srow">
+        <span class="slabel">{secondaryLabel}</span>
+        <div class="bar thin grow"><div class="fill s" style="width:{sShown}%"></div></div>
         <span class="val s">{sShown}%</span>
-      {/if}
+      </div>
+    {/if}
+    <div class="crow small single">
       <span class="reset">{formatClock(primaryResetMs)}</span>
     </div>
-    {#if extra}
-      <div class="extraRow">{@render extra()}</div>
-    {/if}
   </div>
 {/if}
 
@@ -112,8 +109,23 @@
     color: rgb(var(--m2));
     font-size: 0.82rem;
   }
-  .crow.small .val.s {
+  /* Compact secondary row: window name, thin bar, value. */
+  .srow {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .slabel {
+    font-size: 0.64rem;
+    color: rgb(var(--fg-muted));
+  }
+  .srow .val.s {
     font-size: 0.72rem;
+  }
+  .bar.grow {
+    flex: 1;
+    min-width: 56px;
   }
   .bar {
     border-radius: 5px;
@@ -143,11 +155,5 @@
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-  /* Under the numbers, flush right like them. */
-  .extraRow {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 1px;
   }
 </style>

@@ -74,7 +74,7 @@
     padding-right: 8px;
   }
   .btitle {
-    font-size: 0.6rem;
+    font-size: 0.68rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -88,7 +88,7 @@
     flex-direction: column;
   }
   .k {
-    font-size: 0.58rem;
+    font-size: 0.65rem;
     color: rgb(var(--fg-muted));
     white-space: nowrap;
   }

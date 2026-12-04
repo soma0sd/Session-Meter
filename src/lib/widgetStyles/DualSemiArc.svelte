@@ -13,7 +13,6 @@
     secondaryResetMs,
     primaryLabel,
     secondaryLabel,
-    extra,
   }: WidgetStyleProps = $props();
 
   const pShown = $derived(shownPct(primaryPct, displayMode));
@@ -36,20 +35,17 @@
         <path class="s" d="M17 50 A33 33 0 0 1 83 50" stroke-width="6" stroke-dasharray={INNER_LEN} stroke-dashoffset={innerOff} />
       {/if}
     </svg>
-    <div class="center">{formatClock(primaryResetMs)}</div>
+    <div class="center">{variant === "compact" ? `${pShown}%` : formatClock(primaryResetMs)}</div>
   </div>
 
   {#if variant === "detailed"}
     <InfoGrid {primaryLabel} {secondaryLabel} {pShown} {sShown} {hasSecondary} {primaryResetMs} {secondaryResetMs} />
   {:else}
     <div class="side">
-      <span class="sp">{pShown}%</span>
       {#if hasSecondary}
         <span class="ss">{sShown}%</span>
       {/if}
-      {#if extra}
-        <div class="extra">{@render extra()}</div>
-      {/if}
+      <span class="rs">{formatClock(primaryResetMs)}</span>
     </div>
   {/if}
 </div>
@@ -98,7 +94,7 @@
     bottom: 0;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 0.72rem;
+    font-size: 0.76rem;
     font-weight: 700;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
@@ -109,20 +105,21 @@
       0 0 3px rgb(var(--panel));
   }
   .da.compact .center {
-    font-size: 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    bottom: -1px;
   }
   .side {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 2px;
   }
-  .sp {
-    font-size: 1.2rem;
-    font-weight: 800;
-    line-height: 1;
-    color: rgb(var(--m1));
+  .rs {
+    font-size: 0.62rem;
+    color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .ss {
     font-size: 0.82rem;
@@ -130,8 +127,5 @@
     line-height: 1;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
-  }
-  .extra {
-    margin-top: 2px;
   }
 </style>

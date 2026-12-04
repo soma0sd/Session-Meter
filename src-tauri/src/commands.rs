@@ -488,35 +488,6 @@ pub fn set_move_lock(
     Ok(())
 }
 
-/// Switch which Antigravity model-group bucket pair the widget headline shows, from the widget
-/// itself. Mirrors `set_move_lock`: persist, then broadcast so an open Widget Style window
-/// follows along. Presentation only - the snapshot still carries all four buckets, and history
-/// and the tray stay pinned to the Gemini group (see `antigravity::parse_snapshot`).
-#[tauri::command]
-pub fn set_widget_headline_group(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    service: Option<String>,
-    group: String,
-) -> Result<(), String> {
-    // Rejected rather than normalized: any other value would build a bucket key (`{group}-5h`)
-    // that matches nothing, silently blanking the widget headline back to the Gemini fallback.
-    if group != "gemini" && group != "3p" {
-        return Err(format!("unknown headline group: {group}"));
-    }
-    let service = crate::service::normalize(service.as_deref());
-    let updated = {
-        let mut settings = state.settings.lock().unwrap();
-        let mut wc = settings.widget(&service);
-        wc.headline_group = group;
-        settings.widgets.insert(service.clone(), wc);
-        config::save(&app, &settings).map_err(|e| e.to_string())?;
-        settings.clone()
-    };
-    let _ = app.emit("settings://changed", &updated);
-    Ok(())
-}
-
 #[tauri::command]
 pub fn set_widget_opacity(
     app: AppHandle,

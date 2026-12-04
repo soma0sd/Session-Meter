@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [1.9.0] - 2026-12-04
+
+### Added
+
+- Five compact widget styles: Inline Chip, Twin Bars, Ring Dot, Segment Battery, Number Only.
+
+### Changed
+
+- The Antigravity widget now shows the 5-hour and weekly usage of both model groups (Gemini, Claude/GPT) at once. The group switch and the headline group setting are gone.
+- Focus & Slim (Compact) names its secondary window; Hex Rings and Dual Semi-Arc (Compact) show the usage % in the centre. Small text in the detailed styles is larger.
+
+### Removed
+
+- The Concentric Rings styles and Vertical Pillars (Detailed) are removed. Widgets using them switch to Hex Rings (same variant) or Vertical Pillars (Compact); any other style that no longer exists falls back to Focus & Slim.
+
 ## [1.8.1] - 2026-11-30
 
 ### Fixed

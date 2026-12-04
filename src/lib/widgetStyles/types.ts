@@ -1,8 +1,7 @@
-// Shared types + catalog for the widget style library. Each "style" is one of five visual
-// concepts in a detailed or compact variant (10 total). The same components render both the
-// live desktop widget and the style-window preview, so they take pure data props.
-
-import type { Snippet } from "svelte";
+// Shared types + catalog for the widget style library. Each "style" is one visual concept in a
+// compact variant and, for three of the concepts, also a detailed one (12 in total). The same
+// components render both the live desktop widget and the style-window preview, so they take pure
+// data props.
 
 export type WidgetVariant = "detailed" | "compact";
 export type DisplayMode = "remaining" | "used";
@@ -22,11 +21,6 @@ export interface WidgetStyleProps {
   secondaryResetMs: number;
   primaryLabel: string;
   secondaryLabel: string;
-  /** Compact variants only: rendered directly under the percentage readout. The Antigravity
-   *  widget passes its model-group switch here (as icon buttons), so the switch sits with the
-   *  numbers it changes instead of taking a row of its own under the whole readout. Detailed
-   *  variants ignore it. */
-  extra?: Snippet;
 }
 
 export interface StyleCatalogEntry {
@@ -38,28 +32,56 @@ export interface StyleCatalogEntry {
 
 export type WidgetConcept =
   | "focusSlim"
-  | "concentricRings"
   | "dualSemiArc"
   | "verticalPillars"
-  | "hexRings";
+  | "hexRings"
+  | "inlineChip"
+  | "twinBars"
+  | "ringDot"
+  | "segmentBattery"
+  | "numberOnly";
 
 export const DEFAULT_STYLE = "focus-slim-detailed";
 
 export const catalog: StyleCatalogEntry[] = [
   { id: "focus-slim-detailed", concept: "focusSlim", variant: "detailed", labelKey: "style.focusSlim.detailed" },
   { id: "focus-slim-compact", concept: "focusSlim", variant: "compact", labelKey: "style.focusSlim.compact" },
-  { id: "concentric-rings-detailed", concept: "concentricRings", variant: "detailed", labelKey: "style.concentricRings.detailed" },
-  { id: "concentric-rings-compact", concept: "concentricRings", variant: "compact", labelKey: "style.concentricRings.compact" },
   { id: "dual-semi-arc-detailed", concept: "dualSemiArc", variant: "detailed", labelKey: "style.dualSemiArc.detailed" },
   { id: "dual-semi-arc-compact", concept: "dualSemiArc", variant: "compact", labelKey: "style.dualSemiArc.compact" },
-  { id: "vertical-pillars-detailed", concept: "verticalPillars", variant: "detailed", labelKey: "style.verticalPillars.detailed" },
   { id: "vertical-pillars-compact", concept: "verticalPillars", variant: "compact", labelKey: "style.verticalPillars.compact" },
   { id: "hex-rings-detailed", concept: "hexRings", variant: "detailed", labelKey: "style.hexRings.detailed" },
   { id: "hex-rings-compact", concept: "hexRings", variant: "compact", labelKey: "style.hexRings.compact" },
+  { id: "inline-chip-compact", concept: "inlineChip", variant: "compact", labelKey: "style.inlineChip.compact" },
+  { id: "twin-bars-compact", concept: "twinBars", variant: "compact", labelKey: "style.twinBars.compact" },
+  { id: "ring-dot-compact", concept: "ringDot", variant: "compact", labelKey: "style.ringDot.compact" },
+  { id: "segment-battery-compact", concept: "segmentBattery", variant: "compact", labelKey: "style.segmentBattery.compact" },
+  { id: "number-only-compact", concept: "numberOnly", variant: "compact", labelKey: "style.numberOnly.compact" },
 ];
 
+/** Styles removed from the catalog, as [old id prefix, replacement id prefix]; the variant suffix
+ *  carries over. Keep in step with `REMOVED_STYLE_PREFIXES` in `src-tauri/src/config.rs`, which
+ *  rewrites saved settings the same way. */
+const REMOVED_STYLE_PREFIXES: Array<[string, string]> = [
+  ["concentric-rings-", "hex-rings-"],
+  ["vertical-pillars-detailed", "vertical-pillars-compact"],
+];
+
+/** The current style id for a saved one: itself when it is in the catalog, its successor when it
+ *  was removed, otherwise Focus & Slim in the same variant. */
+export function normalizeStyleId(id: string): string {
+  if (catalog.some((c) => c.id === id)) return id;
+  for (const [oldPrefix, newPrefix] of REMOVED_STYLE_PREFIXES) {
+    if (id.startsWith(oldPrefix)) {
+      const mapped = newPrefix + id.slice(oldPrefix.length);
+      if (catalog.some((c) => c.id === mapped)) return mapped;
+    }
+  }
+  return id.endsWith("-compact") ? "focus-slim-compact" : DEFAULT_STYLE;
+}
+
 export function catalogEntry(id: string): StyleCatalogEntry {
-  return catalog.find((c) => c.id === id) ?? catalog[0];
+  const norm = normalizeStyleId(id);
+  return catalog.find((c) => c.id === norm) ?? catalog[0];
 }
 
 /** Per-service widget metric colours (RGB triplets for `rgb(var(--m1))`), matched to each
