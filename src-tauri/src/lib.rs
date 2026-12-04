@@ -144,6 +144,7 @@ pub fn run() {
         })
         .on_window_event(|window, event| match event {
             WindowEvent::Focused(false) if window.label() == "menu" => {
+                windows::note_menu_hidden(window.app_handle());
                 let _ = window.hide();
             }
             // Keep a widget window (a service's own, or the docked group's) inside the union of work areas as
@@ -209,6 +210,7 @@ pub fn run() {
             commands::open_stats_window,
             commands::open_style_window,
             windows::fit_tray_menu,
+            windows::open_widget_menu,
             commands::toggle_widget,
             commands::quit_app,
             commands::set_theme,

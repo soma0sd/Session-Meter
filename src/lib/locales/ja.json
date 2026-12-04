@@ -62,6 +62,7 @@
   "style.ringDot.compact": "ミニリング（コンパクト）",
   "style.segmentBattery.compact": "セグメント電池（コンパクト）",
   "style.numberOnly.compact": "数字のみ（コンパクト）",
+  "style.iconLine.compact": "アイコンのみ・1行（コンパクト）",
   "dock.tabTitle": "配置",
   "dock.enable": "ウィジェットをまとめる",
   "dock.columns": "列数",

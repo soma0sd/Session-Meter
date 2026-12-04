@@ -12,6 +12,13 @@
     getUpdateState,
     installUpdate,
     quitApp,
+    getSettings,
+    setAlwaysOnTop,
+    setMoveLock,
+    setDockAlwaysOnTop,
+    setDockMoveLock,
+    widgetConfig,
+    type Settings,
     type UpdateInfo,
   } from "../lib/ipc";
 
@@ -22,6 +29,45 @@
     { key: "stats", label: "menu.stats", action: openStatsWindow },
     { key: "settings", label: "menu.settings", action: openSettingsWindow },
   ];
+
+  // Opened from a widget's kebab: the label of that widget window (null for the tray menu). The
+  // menu then also offers that widget's always-on-top and move-lock toggles, and no Quit.
+  let widgetLabel = $state<string | null>(null);
+  let settings = $state<Settings | null>(null);
+  const isDock = $derived(widgetLabel === "widget-dock");
+  const service = $derived(
+    widgetLabel === null || isDock
+      ? ""
+      : widgetLabel === "widget"
+        ? "claude"
+        : widgetLabel.replace(/^widget-/, ""),
+  );
+  const alwaysOnTop = $derived(
+    settings === null ? true : isDock ? settings.dock.always_on_top : widgetConfig(settings, service).always_on_top,
+  );
+  const moveLocked = $derived(
+    settings === null ? false : isDock ? settings.dock.move_lock : widgetConfig(settings, service).move_lock,
+  );
+
+  async function toggleAoT() {
+    const next = !alwaysOnTop;
+    try {
+      if (isDock) await setDockAlwaysOnTop(next);
+      else await setAlwaysOnTop(service, next);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function toggleLock() {
+    const next = !moveLocked;
+    try {
+      if (isDock) await setDockMoveLock(next);
+      else await setMoveLock(service, next);
+    } catch (e) {
+      console.error(e);
+    }
+  }
 
   let updateInfo = $state<UpdateInfo | null>(null);
   let navEl: HTMLElement | undefined;
@@ -53,6 +99,13 @@
       unlisteners.push(
         await listen<UpdateInfo>("update://available", (e) => (updateInfo = e.payload)),
       );
+      unlisteners.push(
+        await listen<string | null>("menu://context", (e) => {
+          widgetLabel = e.payload;
+          void getSettings().then((s) => (settings = s)).catch(() => {});
+        }),
+      );
+      unlisteners.push(await listen<Settings>("settings://changed", (e) => (settings = e.payload)));
     } catch {
       /* preview */
     }
@@ -109,15 +162,26 @@
     </button>
     <div class="sep"></div>
   {/if}
+  {#if widgetLabel !== null}
+    <button class="item" class:on={alwaysOnTop} type="button" onclick={toggleAoT}>
+      {$t("widget.alwaysOnTop")}
+    </button>
+    <button class="item" class:on={moveLocked} type="button" onclick={toggleLock}>
+      {$t("widget.moveLock")}
+    </button>
+    <div class="sep"></div>
+  {/if}
   {#each items as item (item.key)}
     <button class="item" type="button" onclick={() => run(item)}>
       {$t(item.label)}
     </button>
   {/each}
-  <div class="sep"></div>
-  <button class="item danger" type="button" onclick={quit}>
-    {$t("menu.quit")}
-  </button>
+  {#if widgetLabel === null}
+    <div class="sep"></div>
+    <button class="item danger" type="button" onclick={quit}>
+      {$t("menu.quit")}
+    </button>
+  {/if}
 </nav>
 </div>
 
@@ -158,6 +222,10 @@
   }
   .item.update:hover {
     background: rgb(var(--accent) / 0.16);
+  }
+  .item.on {
+    color: rgb(var(--accent));
+    font-weight: 600;
   }
   .item.danger {
     color: rgb(var(--danger));

@@ -339,7 +339,9 @@ export const openStatsWindow = () => call<void>("open_stats_window", undefined, 
 export const openStyleWindow = () => call<void>("open_style_window", undefined, () => undefined);
 export const fitTrayMenu = (height: number) =>
   call<void>("fit_tray_menu", { height }, () => undefined);
-export const toggleWidget = () => call<void>("toggle_widget", undefined, () => undefined);
+/** Open the app menu next to this widget window (see `windows::open_widget_menu`). */
+export const openWidgetMenu = () => call<void>("open_widget_menu", undefined, () => undefined);
+export const toggleWidget =() => call<void>("toggle_widget", undefined, () => undefined);
 export const setAlwaysOnTop = (service: string, on: boolean) =>
   call<void>("set_always_on_top", { service, on }, () => undefined);
 export const setMoveLock = (service: string, locked: boolean) =>

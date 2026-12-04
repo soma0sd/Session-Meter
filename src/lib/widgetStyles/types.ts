@@ -39,9 +39,11 @@ export type WidgetConcept =
   | "twinBars"
   | "ringDot"
   | "segmentBattery"
-  | "numberOnly";
+  | "numberOnly"
+  | "iconLine";
 
 export const DEFAULT_STYLE = "focus-slim-detailed";
+const ICON_LINE_STYLE = "icon-line-compact";
 
 export const catalog: StyleCatalogEntry[] = [
   { id: "focus-slim-detailed", concept: "focusSlim", variant: "detailed", labelKey: "style.focusSlim.detailed" },
@@ -56,7 +58,14 @@ export const catalog: StyleCatalogEntry[] = [
   { id: "ring-dot-compact", concept: "ringDot", variant: "compact", labelKey: "style.ringDot.compact" },
   { id: "segment-battery-compact", concept: "segmentBattery", variant: "compact", labelKey: "style.segmentBattery.compact" },
   { id: "number-only-compact", concept: "numberOnly", variant: "compact", labelKey: "style.numberOnly.compact" },
+  { id: ICON_LINE_STYLE, concept: "iconLine", variant: "compact", labelKey: "style.iconLine.compact" },
 ];
+
+/** True for the icon-only single-line style: the widget drops its header row and the service
+ *  names, and shows each service as `icon + gauge` on one line (see `Widget.svelte`). */
+export function isIconLine(id: string): boolean {
+  return normalizeStyleId(id) === ICON_LINE_STYLE;
+}
 
 /** Styles removed from the catalog, as [old id prefix, replacement id prefix]; the variant suffix
  *  carries over. Keep in step with `REMOVED_STYLE_PREFIXES` in `src-tauri/src/config.rs`, which

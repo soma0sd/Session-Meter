@@ -2,7 +2,7 @@
   import { t } from "../i18n";
   import type { UsageSnapshot } from "../ipc";
   import WidgetStyle from "./WidgetStyle.svelte";
-  import { catalogEntry, serviceIcons, type DisplayMode } from "./types";
+  import { catalogEntry, isIconLine, serviceIcons, type DisplayMode } from "./types";
 
   // Antigravity reports two model groups (Gemini, Claude/GPT), each with a 5-hour and a weekly
   // window. Rather than a switch that shows one group at a time, this renders the chosen style
@@ -21,18 +21,21 @@
   } = $props();
 
   const compact = $derived(catalogEntry(styleId).variant === "compact");
+  // Icon-only layout: both groups on one line, each named by its icon alone (the name is the
+  // tooltip).
+  const iconOnly = $derived(isIconLine(styleId));
   const groups = [
     { id: "gemini", name: "widgetStyle.groupGemini", icon: serviceIcons.gemini },
     { id: "3p", name: "widgetStyle.groupThirdParty", icon: serviceIcons.claude },
   ];
 </script>
 
-<div class="pair" class:compact>
+<div class="pair" class:compact class:iconOnly>
   {#each groups as g (g.id)}
-    <div class="grp">
+    <div class="grp" title={iconOnly ? $t(g.name) : undefined}>
       <div class="ghead">
         <span class="gicon">{@html g.icon}</span>
-        <span>{$t(g.name)}</span>
+        {#if !iconOnly}<span>{$t(g.name)}</span>{/if}
       </div>
       <WidgetStyle
         {styleId}
@@ -55,6 +58,15 @@
     flex-direction: row;
     align-items: flex-start;
     gap: 12px;
+  }
+  .pair.iconOnly {
+    align-items: center;
+    gap: 14px;
+  }
+  .pair.iconOnly .grp {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
   }
   .grp {
     display: flex;

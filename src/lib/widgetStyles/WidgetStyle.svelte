@@ -11,6 +11,7 @@
   import RingDot from "./RingDot.svelte";
   import SegmentBattery from "./SegmentBattery.svelte";
   import NumberOnly from "./NumberOnly.svelte";
+  import IconLine from "./IconLine.svelte";
 
   // Renders one of the widget-style concepts (in its detailed/compact variant) from a
   // usage snapshot. Shared by the live widget and the style-window preview.
@@ -43,6 +44,7 @@
     ringDot: RingDot,
     segmentBattery: SegmentBattery,
     numberOnly: NumberOnly,
+    iconLine: IconLine,
   };
 
   const entry = $derived(catalogEntry(styleId));

@@ -2,7 +2,7 @@
   import { t } from "../lib/i18n";
   import WidgetStyle from "../lib/widgetStyles/WidgetStyle.svelte";
   import AntigravityPair from "../lib/widgetStyles/AntigravityPair.svelte";
-  import { DEFAULT_STYLE, colorsFor, serviceIcons } from "../lib/widgetStyles/types";
+  import { DEFAULT_STYLE, colorsFor, isIconLine, serviceIcons } from "../lib/widgetStyles/types";
   import type { UsageSnapshot, WidgetConfig } from "../lib/ipc";
 
   // One service's usage readout: the styled body, or the loading / signed-out / not-running
@@ -44,12 +44,16 @@
   const icon = $derived(serviceIcons[service] ?? "");
   const isAntigravity = $derived(service === "antigravity_ide");
   const styleId = $derived(config.style || DEFAULT_STYLE);
+  // Icon-only style: the service's icon sits left of its gauge on one line, with no title row.
+  const iconLine = $derived(isIconLine(styleId));
 </script>
 
 <!-- The metric colours are scoped to the cell (not the document) so the docked window can
      show every service in its own brand colours side by side. -->
-<div class="cell" class:titled class:sepLeft class:sepTop style="--m1: {colors.m1}; --m2: {colors.m2};">
-  {#if titled}
+<div class="cell" class:titled class:iconLine class:sepLeft class:sepTop title={iconLine ? name : undefined} style="--m1: {colors.m1}; --m2: {colors.m2};">
+  {#if iconLine}
+    {#if icon}<span class="svc-icon lead">{@html icon}</span>{/if}
+  {:else if titled}
     <div class="ctitle">
       {#if icon}<span class="svc-icon">{@html icon}</span>{/if}
       <span>{name}</span>
@@ -89,6 +93,24 @@
   }
   .cell.titled {
     padding: 6px 9px 7px;
+  }
+  /* Icon-only: icon and readout share one line; the cell is as tall as one gauge. */
+  .cell.iconLine {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+  }
+  .cell.iconLine .body {
+    flex: 0 0 auto;
+  }
+  .cell.iconLine .empty {
+    flex: 0 0 auto;
+    padding: 0 4px;
+  }
+  .svc-icon.lead :global(svg) {
+    width: 16px;
+    height: 16px;
   }
   .cell.sepLeft {
     border-left: 1px solid rgb(var(--border));
