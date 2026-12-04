@@ -13,7 +13,6 @@
     secondaryResetMs,
     primaryLabel,
     secondaryLabel,
-    extra,
   }: WidgetStyleProps = $props();
 
   const pShown = $derived(shownPct(primaryPct, displayMode));
@@ -39,11 +38,7 @@
       {/if}
     </svg>
     <div class="center">
-      {#if variant === "compact"}
-        <span class="ctime">{formatClock(primaryResetMs)}</span>
-      {:else}
-        <span class="cpct">{pShown}%</span>
-      {/if}
+      <span class="cpct" class:small={variant === "compact"}>{pShown}%</span>
     </div>
   </div>
 
@@ -51,13 +46,10 @@
     <InfoGrid {primaryLabel} {secondaryLabel} {pShown} {sShown} {hasSecondary} {primaryResetMs} {secondaryResetMs} />
   {:else}
     <div class="side">
-      <span class="sp">{pShown}%</span>
       {#if hasSecondary}
-        <span class="ss">{sShown}%</span>
+        <span class="ss" title={secondaryLabel}>{sShown}%</span>
       {/if}
-      {#if extra}
-        <div class="extra">{@render extra()}</div>
-      {/if}
+      <span class="rs">{formatClock(primaryResetMs)}</span>
     </div>
   {/if}
 </div>
@@ -107,8 +99,7 @@
     display: grid;
     place-items: center;
   }
-  .cpct,
-  .ctime {
+  .cpct {
     text-shadow:
       0 0 3px rgb(var(--panel)),
       0 0 3px rgb(var(--panel)),
@@ -120,24 +111,20 @@
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
-  .ctime {
-    font-size: 0.62rem;
-    color: rgb(var(--fg));
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+  .cpct.small {
+    font-size: 0.82rem;
   }
   .side {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 2px;
   }
-  .sp {
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1;
-    color: rgb(var(--m1));
+  .rs {
+    font-size: 0.62rem;
+    color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .ss {
     font-size: 0.82rem;
@@ -145,8 +132,5 @@
     line-height: 1;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
-  }
-  .extra {
-    margin-top: 2px;
   }
 </style>

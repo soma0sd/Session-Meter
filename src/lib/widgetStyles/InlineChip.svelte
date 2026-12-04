@@ -1,0 +1,66 @@
+<script lang="ts">
+  import { formatClock } from "../countdown";
+  import { shownPct, type WidgetStyleProps } from "./types";
+
+  // One-line readout: primary %, a short bar, secondary %, reset clock. Compact only.
+  let {
+    displayMode,
+    primaryPct,
+    secondaryPct,
+    hasSecondary = true,
+    primaryResetMs,
+    primaryLabel,
+    secondaryLabel,
+  }: WidgetStyleProps = $props();
+
+  const pShown = $derived(shownPct(primaryPct, displayMode));
+  const sShown = $derived(shownPct(secondaryPct, displayMode));
+</script>
+
+<div class="chip">
+  <span class="p" title={primaryLabel}>{pShown}%</span>
+  <div class="bar"><div class="fill" style="width:{pShown}%"></div></div>
+  {#if hasSecondary}
+    <span class="s" title={secondaryLabel}>{sShown}%</span>
+  {/if}
+  <span class="reset">{formatClock(primaryResetMs)}</span>
+</div>
+
+<style>
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .p {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: rgb(var(--m1));
+    font-variant-numeric: tabular-nums;
+  }
+  .s {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: rgb(var(--m2));
+    font-variant-numeric: tabular-nums;
+  }
+  .bar {
+    width: 44px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgb(var(--track));
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    border-radius: 3px;
+    background: rgb(var(--m1));
+    transition: width 0.4s cubic-bezier(0.1, 0.8, 0.3, 1);
+  }
+  .reset {
+    font-size: 0.64rem;
+    color: rgb(var(--fg-muted));
+    font-variant-numeric: tabular-nums;
+  }
+</style>

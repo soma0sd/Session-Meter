@@ -1,0 +1,81 @@
+<script lang="ts">
+  import { t } from "../i18n";
+  import type { UsageSnapshot } from "../ipc";
+  import WidgetStyle from "./WidgetStyle.svelte";
+  import { catalogEntry, serviceIcons, type DisplayMode } from "./types";
+
+  // Antigravity reports two model groups (Gemini, Claude/GPT), each with a 5-hour and a weekly
+  // window. Rather than a switch that shows one group at a time, this renders the chosen style
+  // once per group so all four windows are visible together. A compact style puts the two
+  // groups side by side, a detailed one stacks them.
+  let {
+    styleId,
+    snapshot,
+    now,
+    displayMode,
+  }: {
+    styleId: string;
+    snapshot: UsageSnapshot;
+    now: number;
+    displayMode: DisplayMode;
+  } = $props();
+
+  const compact = $derived(catalogEntry(styleId).variant === "compact");
+  const groups = [
+    { id: "gemini", name: "widgetStyle.groupGemini", icon: serviceIcons.gemini },
+    { id: "3p", name: "widgetStyle.groupThirdParty", icon: serviceIcons.claude },
+  ];
+</script>
+
+<div class="pair" class:compact>
+  {#each groups as g (g.id)}
+    <div class="grp">
+      <div class="ghead">
+        <span class="gicon">{@html g.icon}</span>
+        <span>{$t(g.name)}</span>
+      </div>
+      <WidgetStyle
+        {styleId}
+        {snapshot}
+        {now}
+        {displayMode}
+        primaryKeyOverride={`${g.id}-5h`}
+        secondaryKeyOverride={`${g.id}-weekly`} />
+    </div>
+  {/each}
+</div>
+
+<style>
+  .pair {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pair.compact {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .grp {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .ghead {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: rgb(var(--fg-muted));
+    white-space: nowrap;
+  }
+  .gicon {
+    display: inline-flex;
+  }
+  .gicon :global(svg) {
+    width: 11px;
+    height: 11px;
+  }
+</style>

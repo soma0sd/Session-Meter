@@ -81,9 +81,8 @@ pub struct WidgetConfig {
     pub always_on_top: bool,
     pub move_lock: bool,
     pub visible: bool, // desired widget visibility (a watchdog keeps the window in sync)
-    /// Antigravity-only: which model-group bucket pair ("gemini" | "3p") the widget/tray
-    /// headline shows. Ignored by every other service. The snapshot itself always carries
-    /// all four buckets; this only picks which pair is the "primary" one shown up front.
+    /// Unused since the Antigravity widget began showing both model groups at once. Kept so an
+    /// existing settings.json still round-trips.
     pub headline_group: String,
 }
 
@@ -239,6 +238,8 @@ pub fn load(app: &AppHandle) -> Settings {
     match serde_json::from_value::<Settings>(source.clone()) {
         Ok(mut s) => {
             let seeded = migrate_widgets(&mut s, &source);
+            let restyled = migrate_removed_styles(&mut s);
+            let seeded = seeded || restyled;
             // Rewrite the file once when it was a pre-0.4 shape (nested settings, or flat widget
             // fields with no `widgets` map): otherwise the widget config is re-derived from the
             // legacy fields on every launch/update instead of being saved, so a user's later
@@ -299,6 +300,65 @@ fn migrate_widgets(settings: &mut Settings, source: &serde_json::Value) -> bool 
     }
     settings.widgets.insert("claude".to_string(), wc);
     true
+}
+
+/// Widget style ids the app currently ships (mirrors `catalog` in `src/lib/widgetStyles/types.ts`).
+const STYLE_IDS: &[&str] = &[
+    "focus-slim-detailed",
+    "focus-slim-compact",
+    "dual-semi-arc-detailed",
+    "dual-semi-arc-compact",
+    "vertical-pillars-compact",
+    "hex-rings-detailed",
+    "hex-rings-compact",
+    "inline-chip-compact",
+    "twin-bars-compact",
+    "ring-dot-compact",
+    "segment-battery-compact",
+    "number-only-compact",
+];
+
+/// Styles removed from the catalog, as (old id prefix, replacement id prefix). The variant suffix
+/// (`detailed` / `compact`) carries over. Add a row whenever a style is dropped, so an update never
+/// leaves a saved choice pointing at a style that no longer exists.
+const REMOVED_STYLE_PREFIXES: &[(&str, &str)] = &[
+    ("concentric-rings-", "hex-rings-"),
+    ("vertical-pillars-detailed", "vertical-pillars-compact"),
+];
+
+/// The replacement for a saved style id that is no longer in the catalog, or `None` when the id is
+/// still valid. A listed removal maps to its successor; any other unknown id falls back to
+/// Focus & Slim in the same variant.
+fn replacement_style(id: &str) -> Option<String> {
+    if STYLE_IDS.contains(&id) {
+        return None;
+    }
+    for (old, new) in REMOVED_STYLE_PREFIXES {
+        if let Some(variant) = id.strip_prefix(old) {
+            let mapped = format!("{new}{variant}");
+            if STYLE_IDS.contains(&mapped.as_str()) {
+                return Some(mapped);
+            }
+        }
+    }
+    Some(if id.ends_with("-compact") {
+        "focus-slim-compact".to_string()
+    } else {
+        "focus-slim-detailed".to_string()
+    })
+}
+
+/// Rewrites every saved widget style that no longer exists to its replacement, so the choice keeps
+/// its variant (detailed/compact) instead of silently falling back to the default.
+fn migrate_removed_styles(settings: &mut Settings) -> bool {
+    let mut changed = false;
+    for wc in settings.widgets.values_mut() {
+        if let Some(next) = replacement_style(&wc.style) {
+            wc.style = next;
+            changed = true;
+        }
+    }
+    changed
 }
 
 fn backup_corrupt(path: &Path, dir: &Path) {
@@ -718,6 +778,43 @@ mod settings_tests {
             "hex-rings-detailed",
             "style must persist across save/load"
         );
+    }
+
+    #[test]
+    fn removed_concentric_styles_map_to_hex_rings() {
+        let mut s = Settings::default();
+        for (svc, old) in [
+            ("claude", "concentric-rings-compact"),
+            ("codex", "concentric-rings-detailed"),
+            ("gemini", "focus-slim-compact"),
+        ] {
+            let mut w = s.widget(svc);
+            w.style = old.to_string();
+            s.widgets.insert(svc.to_string(), w);
+        }
+        assert!(migrate_removed_styles(&mut s));
+        assert_eq!(s.widgets["claude"].style, "hex-rings-compact");
+        assert_eq!(s.widgets["codex"].style, "hex-rings-detailed");
+        assert_eq!(s.widgets["gemini"].style, "focus-slim-compact", "other styles stay put");
+        assert!(!migrate_removed_styles(&mut s), "second pass is a no-op");
+    }
+
+    #[test]
+    fn removed_pillars_detailed_maps_to_pillars_compact() {
+        assert_eq!(
+            replacement_style("vertical-pillars-detailed").as_deref(),
+            Some("vertical-pillars-compact")
+        );
+    }
+
+    #[test]
+    fn unknown_styles_fall_back_to_focus_slim_in_same_variant() {
+        assert_eq!(replacement_style("future-style-compact").as_deref(), Some("focus-slim-compact"));
+        assert_eq!(replacement_style("future-style-detailed").as_deref(), Some("focus-slim-detailed"));
+        assert_eq!(replacement_style("").as_deref(), Some("focus-slim-detailed"));
+        for id in STYLE_IDS {
+            assert_eq!(replacement_style(id), None, "{id} is current");
+        }
     }
 }
 

@@ -1,19 +1,13 @@
 <script lang="ts">
   import { formatClock } from "../countdown";
   import { shownPct, type WidgetStyleProps } from "./types";
-  import InfoGrid from "./InfoGrid.svelte";
 
   let {
-    variant,
     displayMode,
     primaryPct,
     secondaryPct,
     hasSecondary = true,
     primaryResetMs,
-    secondaryResetMs,
-    primaryLabel,
-    secondaryLabel,
-    extra,
   }: WidgetStyleProps = $props();
 
   const pShown = $derived(shownPct(primaryPct, displayMode));
@@ -21,7 +15,7 @@
   const clamp = (v: number) => Math.max(0, Math.min(100, v));
 </script>
 
-<div class="vp" class:compact={variant === "compact"}>
+<div class="vp compact">
   <div class="pillars">
     <div class="pillar primary"><div class="fill p" style="height:{clamp(pShown)}%"></div></div>
     {#if hasSecondary}
@@ -29,20 +23,13 @@
     {/if}
   </div>
 
-  {#if variant === "detailed"}
-    <InfoGrid {primaryLabel} {secondaryLabel} {pShown} {sShown} {hasSecondary} {primaryResetMs} {secondaryResetMs} />
-  {:else}
-    <div class="side">
-      <span class="sp">{pShown}%</span>
-      {#if hasSecondary}
-        <span class="ss">{sShown}%</span>
-      {/if}
-      <span class="rst">{formatClock(primaryResetMs)}</span>
-      {#if extra}
-        <div class="extra">{@render extra()}</div>
-      {/if}
-    </div>
-  {/if}
+  <div class="side">
+    <span class="sp">{pShown}%</span>
+    {#if hasSecondary}
+      <span class="ss">{sShown}%</span>
+    {/if}
+    <span class="rst">{formatClock(primaryResetMs)}</span>
+  </div>
 </div>
 
 <style>
@@ -126,8 +113,5 @@
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-  .extra {
-    margin-top: 2px;
   }
 </style>

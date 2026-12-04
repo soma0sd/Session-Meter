@@ -348,8 +348,6 @@ export const setWidgetOpacity = (service: string, alpha: number) =>
   call<void>("set_widget_opacity", { service, alpha }, () => undefined);
 export const setWidgetVisible = (service: string, visible: boolean) =>
   call<void>("set_widget_visible", { service, visible }, () => undefined);
-export const setWidgetHeadlineGroup = (service: string, group: "gemini" | "3p") =>
-  call<void>("set_widget_headline_group", { service, group }, () => undefined);
 
 // --- widget docking ---
 export const setDockConfig = (patch: DockConfigPatch) =>

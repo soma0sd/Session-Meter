@@ -1,15 +1,18 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import { t } from "../i18n";
   import type { UsageSnapshot } from "../ipc";
   import { catalogEntry, type DisplayMode } from "./types";
   import FocusSlim from "./FocusSlim.svelte";
-  import ConcentricRings from "./ConcentricRings.svelte";
   import DualSemiArc from "./DualSemiArc.svelte";
   import VerticalPillars from "./VerticalPillars.svelte";
   import HexRings from "./HexRings.svelte";
+  import InlineChip from "./InlineChip.svelte";
+  import TwinBars from "./TwinBars.svelte";
+  import RingDot from "./RingDot.svelte";
+  import SegmentBattery from "./SegmentBattery.svelte";
+  import NumberOnly from "./NumberOnly.svelte";
 
-  // Renders one of the five widget-style concepts (in its detailed/compact variant) from a
+  // Renders one of the widget-style concepts (in its detailed/compact variant) from a
   // usage snapshot. Shared by the live widget and the style-window preview.
   let {
     styleId,
@@ -18,7 +21,6 @@
     displayMode,
     primaryKeyOverride = null,
     secondaryKeyOverride = null,
-    extra = undefined,
   }: {
     styleId: string;
     snapshot: UsageSnapshot;
@@ -29,25 +31,26 @@
      *  behavior unchanged. */
     primaryKeyOverride?: string | null;
     secondaryKeyOverride?: string | null;
-    /** Compact variants only: rendered under the percentage readout (see `WidgetStyleProps`). */
-    extra?: Snippet;
   } = $props();
 
   const components = {
     focusSlim: FocusSlim,
-    concentricRings: ConcentricRings,
     dualSemiArc: DualSemiArc,
     verticalPillars: VerticalPillars,
     hexRings: HexRings,
+    inlineChip: InlineChip,
+    twinBars: TwinBars,
+    ringDot: RingDot,
+    segmentBattery: SegmentBattery,
+    numberOnly: NumberOnly,
   };
 
   const entry = $derived(catalogEntry(styleId));
   const Comp = $derived(components[entry.concept]);
 
   // True when the caller picked a bucket pair itself, which today only the Antigravity widget
-  // and its style preview do. That widget carries its own model-group switch, so repeating the
-  // group in every readout ("Gemini 5-hour", "Gemini weekly", and again as the info-grid column
-  // headings) says nothing the switch has not already said.
+  // and its style preview do. `AntigravityPair` titles each group above its readout, so
+  // repeating the group in every label ("Gemini 5-hour", "Gemini weekly") says nothing new.
   const groupPicked = $derived(primaryKeyOverride !== null);
 
   function windowLabel(key: string | null | undefined, fallbackKey: string): string {
@@ -96,5 +99,4 @@
   {primaryResetMs}
   {secondaryResetMs}
   {primaryLabel}
-  {secondaryLabel}
-  {extra} />
+  {secondaryLabel} />

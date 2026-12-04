@@ -7,7 +7,8 @@
   import { applyTheme, type Theme } from "../lib/theme";
   import TitleBar from "../lib/TitleBar.svelte";
   import WidgetStyle from "../lib/widgetStyles/WidgetStyle.svelte";
-  import { catalog, colorsFor, iconFor } from "../lib/widgetStyles/types";
+  import AntigravityPair from "../lib/widgetStyles/AntigravityPair.svelte";
+  import { catalog, colorsFor, iconFor, normalizeStyleId } from "../lib/widgetStyles/types";
   import {
     getSettings,
     setSettings,
@@ -357,19 +358,15 @@
 
       {#each loggedIn.filter((x) => x.id === activeService) as svc (svc.id)}
         {@const wc = widgetConfig(s, svc.id)}
-        {@const primaryOv = svc.id === "antigravity_ide" ? `${wc.headline_group}-5h` : null}
-        {@const secondaryOv = svc.id === "antigravity_ide" ? `${wc.headline_group}-weekly` : null}
         {@const docked = isDockedMember(svc.id)}
         <section class="svc">
           <div class="previewWrap">
             <div class="previewPanel">
-              <WidgetStyle
-                styleId={wc.style}
-                snapshot={previewSnap(svc.id)}
-                {now}
-                displayMode={wc.display_mode}
-                primaryKeyOverride={primaryOv}
-                secondaryKeyOverride={secondaryOv} />
+              {#if svc.id === "antigravity_ide"}
+                <AntigravityPair styleId={wc.style} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
+              {:else}
+                <WidgetStyle styleId={wc.style} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
+              {/if}
             </div>
           </div>
 
@@ -393,28 +390,6 @@
             </div>
           </div>
 
-          {#if svc.id === "antigravity_ide"}
-            <div class="field">
-              <span class="flabel">{$t("widgetStyle.headlineGroup")}</span>
-              <div class="toggle">
-                <button
-                  type="button"
-                  class="tbtn"
-                  class:active={wc.headline_group === "gemini"}
-                  onclick={() => updateWidget(svc.id, { headline_group: "gemini" })}>
-                  {$t("widgetStyle.groupGemini")}
-                </button>
-                <button
-                  type="button"
-                  class="tbtn"
-                  class:active={wc.headline_group === "3p"}
-                  onclick={() => updateWidget(svc.id, { headline_group: "3p" })}>
-                  {$t("widgetStyle.groupThirdParty")}
-                </button>
-              </div>
-            </div>
-          {/if}
-
           <div class="field col">
             <span class="flabel">{$t("widgetStyle.pickStyle")}</span>
             <div class="grid">
@@ -422,16 +397,14 @@
                 <button
                   type="button"
                   class="card"
-                  class:selected={wc.style === entry.id}
+                  class:selected={normalizeStyleId(wc.style) === entry.id}
                   onclick={() => updateWidget(svc.id, { style: entry.id })}>
                   <div class="thumb">
-                    <WidgetStyle
-                      styleId={entry.id}
-                      snapshot={previewSnap(svc.id)}
-                      {now}
-                      displayMode={wc.display_mode}
-                      primaryKeyOverride={primaryOv}
-                      secondaryKeyOverride={secondaryOv} />
+                    {#if svc.id === "antigravity_ide"}
+                      <AntigravityPair styleId={entry.id} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
+                    {:else}
+                      <WidgetStyle styleId={entry.id} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
+                    {/if}
                   </div>
                   <span class="cardlabel">{$t(entry.labelKey)}</span>
                 </button>
