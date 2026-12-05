@@ -63,14 +63,17 @@ export interface WidgetConfig {
   headline_group: "gemini" | "3p";
 }
 
-/** Widget docking: the docked services are drawn as cells of one shared window, laid out in
- *  a grid, so they move together. See the Widget Style window's Placement tab. The group
- *  window has window-level settings of its own (opacity, always-on-top, move lock), since the
+export type DockLayout = "grid" | "stack-mini" | "ring-row";
+
+/** Docked services share a window and move together. See the Widget Style window's Placement
+ *  tab. The dock has its own opacity, always-on-top and move-lock settings, since the
  *  per-service ones only apply to a service's own window. */
 export interface DockConfig {
   enabled: boolean;
+  /** Older client defaults may omit these fields. The backend supplies defaults on load. */
+  layout?: DockLayout;
   columns: number;
-  /** Service ids in row-major placement order. */
+  /** Service ids in placement order. */
   order: string[];
   opacity: number;
   always_on_top: boolean;
@@ -81,14 +84,7 @@ export interface DockConfig {
 
 /** Everything `setDockConfig` can change - deliberately excludes the anchor (the docked
  *  window's position), which only the window being dragged may write. */
-export interface DockConfigPatch {
-  enabled: boolean;
-  columns: number;
-  order: string[];
-  opacity: number;
-  always_on_top: boolean;
-  move_lock: boolean;
-}
+export type DockConfigPatch = Partial<Omit<DockConfig, "anchor_x" | "anchor_y">>;
 
 export interface Settings {
   theme: "light" | "dark" | "system";
@@ -269,7 +265,9 @@ function mockSettings(): Settings {
     account_email: "you@example.com",
     dock: {
       enabled: params.get("mode") === "dock",
-      columns: 2,
+      layout: (["grid", "stack-mini", "ring-row"].includes(params.get("layout") ?? "") ? params.get("layout") : "grid") as DockLayout,
+      // Preview only: `?cols=N` overrides the column count.
+      columns: Number(params.get("cols")) || 2,
       order: [],
       opacity: 0.9,
       always_on_top: true,
@@ -339,8 +337,9 @@ export const openStatsWindow = () => call<void>("open_stats_window", undefined, 
 export const openStyleWindow = () => call<void>("open_style_window", undefined, () => undefined);
 export const fitTrayMenu = (height: number) =>
   call<void>("fit_tray_menu", { height }, () => undefined);
-/** Open the app menu next to this widget window (see `windows::open_widget_menu`). */
-export const openWidgetMenu = () => call<void>("open_widget_menu", undefined, () => undefined);
+/** Open the widget menu by the window or at the native cursor position. */
+export const openWidgetMenu = (atCursor = false) =>
+  call<void>("open_widget_menu", { at_cursor: atCursor }, () => undefined);
 export const toggleWidget =() => call<void>("toggle_widget", undefined, () => undefined);
 export const setAlwaysOnTop = (service: string, on: boolean) =>
   call<void>("set_always_on_top", { service, on }, () => undefined);

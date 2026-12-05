@@ -8,6 +8,7 @@
     secondaryPct,
     hasSecondary = true,
     primaryResetMs,
+    secondaryResetMs,
   }: WidgetStyleProps = $props();
 
   const pShown = $derived(shownPct(primaryPct, displayMode));
@@ -28,7 +29,10 @@
     {#if hasSecondary}
       <span class="ss">{sShown}%</span>
     {/if}
-    <span class="rst">{formatClock(primaryResetMs)}</span>
+    <span class="rst p">{formatClock(primaryResetMs)}</span>
+    {#if hasSecondary}
+      <span class="rst s">{formatClock(secondaryResetMs)}</span>
+    {/if}
   </div>
 </div>
 
@@ -36,10 +40,10 @@
   .vp {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
   }
   .vp.compact {
-    gap: 9px;
+    gap: 6px;
   }
   .pillars {
     display: flex;
@@ -49,8 +53,8 @@
     flex-shrink: 0;
   }
   .vp.compact .pillars {
-    height: 50px;
-    gap: 5px;
+    height: 40px;
+    gap: 4px;
   }
   .pillar {
     position: relative;
@@ -68,10 +72,10 @@
     border-radius: 5px;
   }
   .vp.compact .pillar.primary {
-    width: 10px;
+    width: 8px;
   }
   .vp.compact .pillar.secondary {
-    width: 6px;
+    width: 5px;
   }
   .fill {
     position: absolute;
@@ -95,21 +99,27 @@
     gap: 1px;
   }
   .sp {
-    font-size: 1.2rem;
+    font-size: 1rem;
     font-weight: 800;
     line-height: 1.1;
     color: rgb(var(--m1));
     font-variant-numeric: tabular-nums;
   }
   .ss {
-    font-size: 0.82rem;
+    font-size: 0.72rem;
     font-weight: 700;
     line-height: 1.1;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
   }
+  .rst.p {
+    color: rgb(var(--m1) / 0.85);
+  }
+  .rst.s {
+    color: rgb(var(--m2) / 0.85);
+  }
   .rst {
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

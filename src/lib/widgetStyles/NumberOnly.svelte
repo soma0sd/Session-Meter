@@ -9,6 +9,7 @@
     secondaryPct,
     hasSecondary = true,
     primaryResetMs,
+    secondaryResetMs,
   }: WidgetStyleProps = $props();
 
   const pShown = $derived(shownPct(primaryPct, displayMode));
@@ -18,10 +19,11 @@
 <div class="no">
   <div class="row">
     <span class="p">{pShown}%</span>
+    <span class="reset">{formatClock(primaryResetMs)}</span>
     {#if hasSecondary}
       <span class="s">{sShown}%</span>
+      <span class="reset">{formatClock(secondaryResetMs)}</span>
     {/if}
-    <span class="reset">{formatClock(primaryResetMs)}</span>
   </div>
   <div class="line"><div class="fill" style="width:{pShown}%"></div></div>
 </div>
@@ -31,29 +33,28 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 90px;
+    min-width: 72px;
   }
   .row {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: 5px;
     white-space: nowrap;
   }
   .p {
-    font-size: 1rem;
+    font-size: 0.9rem;
     font-weight: 800;
     color: rgb(var(--m1));
     font-variant-numeric: tabular-nums;
   }
   .s {
-    font-size: 0.76rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
   }
   .reset {
-    margin-left: auto;
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
   }

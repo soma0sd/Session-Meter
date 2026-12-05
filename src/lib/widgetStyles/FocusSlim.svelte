@@ -44,19 +44,20 @@
   <div class="fs compact">
     <div class="crow">
       <span class="label">{primaryLabel}</span>
-      <span class="val p">{pShown}%</span>
+      <span class="rgrp">
+        <span class="reset">{formatClock(primaryResetMs)}</span>
+        <span class="val p">{pShown}%</span>
+      </span>
     </div>
     <div class="bar thick"><div class="fill p" style="width:{pShown}%"></div></div>
     {#if hasSecondary}
       <div class="srow">
         <span class="slabel">{secondaryLabel}</span>
         <div class="bar thin grow"><div class="fill s" style="width:{sShown}%"></div></div>
+        <span class="reset">{formatClock(secondaryResetMs)}</span>
         <span class="val s">{sShown}%</span>
       </div>
     {/if}
-    <div class="crow small single">
-      <span class="reset">{formatClock(primaryResetMs)}</span>
-    </div>
   </div>
 {/if}
 
@@ -64,29 +65,28 @@
   .fs {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 6px;
   }
   .fs.compact {
-    gap: 4px;
+    gap: 2px;
+  }
+  .rgrp {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
   }
   .metric {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
   }
   .head,
   .crow {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
+    gap: 8px;
     white-space: nowrap;
-  }
-  .crow.small {
-    gap: 10px;
-  }
-  .crow.small.single {
-    justify-content: flex-end;
   }
   .label {
     font-size: 0.75rem;
@@ -113,19 +113,19 @@
   .srow {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 5px;
     white-space: nowrap;
   }
   .slabel {
-    font-size: 0.64rem;
+    font-size: 0.6rem;
     color: rgb(var(--fg-muted));
   }
   .srow .val.s {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
   }
   .bar.grow {
     flex: 1;
-    min-width: 56px;
+    min-width: 40px;
   }
   .bar {
     border-radius: 5px;
@@ -133,10 +133,10 @@
     overflow: hidden;
   }
   .bar.thick {
-    height: 9px;
+    height: 6px;
   }
   .bar.thin {
-    height: 4px;
+    height: 3px;
   }
   .fill {
     height: 100%;
@@ -151,7 +151,7 @@
     background: rgb(var(--m2));
   }
   .reset {
-    font-size: 0.64rem;
+    font-size: 0.6rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

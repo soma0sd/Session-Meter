@@ -21,6 +21,9 @@ export interface WidgetStyleProps {
   secondaryResetMs: number;
   primaryLabel: string;
   secondaryLabel: string;
+  /** Recent series of the primary window in the displayed unit (0-100, oldest first), for the
+   * trend line of `SparkLine`. Other styles ignore it. */
+  history?: number[];
 }
 
 export interface StyleCatalogEntry {
@@ -38,12 +41,14 @@ export type WidgetConcept =
   | "inlineChip"
   | "twinBars"
   | "ringDot"
-  | "segmentBattery"
-  | "numberOnly"
-  | "iconLine";
+  | "batteryLine"
+  | "tickRow"
+  | "sparkLine"
+  | "numberOnly";
 
 export const DEFAULT_STYLE = "focus-slim-detailed";
-const ICON_LINE_STYLE = "icon-line-compact";
+/** Single-line styles that drop the title row: the cell shows `icon + gauge` (see `ServiceCell`). */
+const ICON_LINE_STYLES = ["battery-line-compact", "tick-row-compact"];
 
 export const catalog: StyleCatalogEntry[] = [
   { id: "focus-slim-detailed", concept: "focusSlim", variant: "detailed", labelKey: "style.focusSlim.detailed" },
@@ -56,15 +61,17 @@ export const catalog: StyleCatalogEntry[] = [
   { id: "inline-chip-compact", concept: "inlineChip", variant: "compact", labelKey: "style.inlineChip.compact" },
   { id: "twin-bars-compact", concept: "twinBars", variant: "compact", labelKey: "style.twinBars.compact" },
   { id: "ring-dot-compact", concept: "ringDot", variant: "compact", labelKey: "style.ringDot.compact" },
-  { id: "segment-battery-compact", concept: "segmentBattery", variant: "compact", labelKey: "style.segmentBattery.compact" },
   { id: "number-only-compact", concept: "numberOnly", variant: "compact", labelKey: "style.numberOnly.compact" },
-  { id: ICON_LINE_STYLE, concept: "iconLine", variant: "compact", labelKey: "style.iconLine.compact" },
+  { id: "battery-line-compact", concept: "batteryLine", variant: "compact", labelKey: "style.batteryLine.compact" },
+  { id: "tick-row-compact", concept: "tickRow", variant: "compact", labelKey: "style.tickRow.compact" },
+  { id: "spark-line-detailed", concept: "sparkLine", variant: "detailed", labelKey: "style.sparkLine.detailed" },
+  { id: "spark-line-compact", concept: "sparkLine", variant: "compact", labelKey: "style.sparkLine.compact" },
 ];
 
-/** True for the icon-only single-line style: the widget drops its header row and the service
+/** True for the icon-only single-line styles: the widget drops its header row and the service
  *  names, and shows each service as `icon + gauge` on one line (see `Widget.svelte`). */
 export function isIconLine(id: string): boolean {
-  return normalizeStyleId(id) === ICON_LINE_STYLE;
+  return ICON_LINE_STYLES.includes(normalizeStyleId(id));
 }
 
 /** Styles removed from the catalog, as [old id prefix, replacement id prefix]; the variant suffix
@@ -73,6 +80,8 @@ export function isIconLine(id: string): boolean {
 const REMOVED_STYLE_PREFIXES: Array<[string, string]> = [
   ["concentric-rings-", "hex-rings-"],
   ["vertical-pillars-detailed", "vertical-pillars-compact"],
+  ["segment-battery-", "battery-line-"],
+  ["icon-line-", "battery-line-"],
 ];
 
 /** The current style id for a saved one: itself when it is in the catalog, its successor when it

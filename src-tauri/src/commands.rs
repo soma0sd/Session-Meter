@@ -530,12 +530,64 @@ pub fn set_widget_visible(
 /// can never be round-tripped back over a more recent drag through this command.
 #[derive(Deserialize)]
 pub struct DockConfigPatch {
-    pub enabled: bool,
-    pub columns: u32,
-    pub order: Vec<String>,
-    pub opacity: f64,
-    pub always_on_top: bool,
-    pub move_lock: bool,
+    pub enabled: Option<bool>,
+    pub layout: Option<String>,
+    pub columns: Option<u32>,
+    pub order: Option<Vec<String>>,
+    pub opacity: Option<f64>,
+    pub always_on_top: Option<bool>,
+    pub move_lock: Option<bool>,
+}
+
+impl DockConfigPatch {
+    fn apply_to(self, dock: &mut config::DockConfig) {
+        if let Some(enabled) = self.enabled {
+            dock.enabled = enabled;
+        }
+        if let Some(layout) = self.layout {
+            dock.layout = config::normalize_dock_layout(layout);
+        }
+        if let Some(columns) = self.columns {
+            dock.columns = columns.clamp(1, 12);
+        }
+        if let Some(order) = self.order {
+            dock.order = order;
+        }
+        if let Some(opacity) = self.opacity {
+            dock.opacity = opacity.clamp(0.2, 1.0);
+        }
+        if let Some(always_on_top) = self.always_on_top {
+            dock.always_on_top = always_on_top;
+        }
+        if let Some(move_lock) = self.move_lock {
+            dock.move_lock = move_lock;
+        }
+    }
+}
+
+#[cfg(test)]
+mod dock_tests {
+    use super::*;
+
+    #[test]
+    fn dock_patch_preserves_fields_owned_by_other_controls() {
+        let mut dock = config::DockConfig {
+            layout: "ring-row".to_string(),
+            order: vec!["codex".to_string(), "claude".to_string()],
+            move_lock: true,
+            ..Default::default()
+        };
+        let patch: DockConfigPatch = serde_json::from_str(r#"{"columns":4}"#).unwrap();
+        patch.apply_to(&mut dock);
+        assert_eq!(dock.columns, 4);
+        assert_eq!(dock.layout, "ring-row");
+        assert_eq!(dock.order, ["codex", "claude"]);
+        assert!(dock.move_lock);
+
+        let patch: DockConfigPatch = serde_json::from_str(r#"{"layout":"unknown"}"#).unwrap();
+        patch.apply_to(&mut dock);
+        assert_eq!(dock.layout, "grid");
+    }
 }
 
 #[tauri::command]
@@ -544,21 +596,16 @@ pub fn set_dock_config(
     state: State<'_, AppState>,
     patch: DockConfigPatch,
 ) -> Result<(), String> {
-    let (updated, layout_changed, layering_changed) = {
+    let (updated, membership_changed, layering_changed) = {
         let mut settings = state.settings.lock().unwrap();
-        let layout_changed =
-            settings.dock.enabled != patch.enabled || settings.dock.order != patch.order;
-        let layering_changed = settings.dock.always_on_top != patch.always_on_top;
         let mut next = settings.clone();
-        next.dock.enabled = patch.enabled;
-        next.dock.columns = patch.columns.clamp(1, 12);
-        next.dock.order = patch.order;
-        next.dock.opacity = patch.opacity.clamp(0.2, 1.0);
-        next.dock.always_on_top = patch.always_on_top;
-        next.dock.move_lock = patch.move_lock;
+        patch.apply_to(&mut next.dock);
+        let membership_changed =
+            settings.dock.enabled != next.dock.enabled || settings.dock.order != next.dock.order;
+        let layering_changed = settings.dock.always_on_top != next.dock.always_on_top;
         config::save(&app, &next).map_err(|e| e.to_string())?;
         *settings = next.clone();
-        (next, layout_changed, layering_changed)
+        (next, membership_changed, layering_changed)
     };
     if layering_changed {
         if let Some(win) = app.get_webview_window(windows::DOCK_LABEL) {
@@ -568,7 +615,7 @@ pub fn set_dock_config(
     let _ = app.emit("settings://changed", &updated);
     // Turning docking on/off, or changing who is in it, moves services between their own
     // windows and the docked one. Synchronous command, so this is already the main thread.
-    if layout_changed {
+    if membership_changed {
         windows::reconcile_widget_visibility(&app);
     }
     Ok(())

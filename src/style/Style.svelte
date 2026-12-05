@@ -22,9 +22,11 @@
     type ServiceStatus,
     type WidgetConfig,
     type DockConfigPatch,
+    type DockLayout,
   } from "../lib/ipc";
 
   const LAYOUT_TAB = "__layout__";
+  const DOCK_LAYOUTS: DockLayout[] = ["grid", "stack-mini", "ring-row"];
 
   let s = $state<Settings | null>(null);
   let services = $state<ServiceStatus[]>([]);
@@ -160,30 +162,16 @@
     void setWidgetVisible(service, visible);
   }
 
-  // Widget grid docking ("Placement" tab). The saved order comes first, then any logged-in
-  // service missing from it - so a provider that appeared after the order was last written
-  // (a newly supported one, or one signed into just now) is listed and placed straight away
-  // instead of silently sitting outside the group. Until the user has ever touched the order
-  // this is simply the current logged-in list; the first edit (enabling, reordering, or
-  // changing columns) is what actually persists whichever list is showing.
+  // Show the saved order followed by any signed-in services that have yet to join the dock.
   const dockOrder = $derived.by(() => {
     const saved = s?.dock.order ?? [];
     return [...saved, ...loggedIn.map((x) => x.id).filter((id) => !saved.includes(id))];
   });
 
-  function saveDock(patch: Partial<DockConfigPatch>) {
+  function saveDock(patch: DockConfigPatch) {
     if (!s) return;
-    const next: DockConfigPatch = {
-      enabled: s.dock.enabled,
-      columns: s.dock.columns,
-      order: dockOrder,
-      opacity: s.dock.opacity,
-      always_on_top: s.dock.always_on_top,
-      move_lock: s.dock.move_lock,
-      ...patch,
-    };
-    s = { ...s, dock: { ...s.dock, ...next } };
-    void setDockConfig(next);
+    s = { ...s, dock: { ...s.dock, ...patch } };
+    void setDockConfig(patch);
   }
 
   // A service whose widget currently lives in the docked window (docking on and listed in the
@@ -273,14 +261,32 @@
 
       {#if activeService === LAYOUT_TAB}
         {@const dock = s.dock}
+        {@const layout = dock.layout ?? "grid"}
         <section class="svc">
           <label class="check">
             <input
               type="checkbox"
               checked={dock.enabled}
-              onchange={(e) => saveDock({ enabled: (e.target as HTMLInputElement).checked })} />
+              onchange={(e) => saveDock(e.currentTarget.checked ? { enabled: true, order: dockOrder } : { enabled: false })} />
             <span>{$t("dock.enable")}</span>
           </label>
+
+          <fieldset class="layoutOptions" disabled={!dock.enabled}>
+            <legend class="flabel">{$t("dock.layout.title")}</legend>
+            {#each DOCK_LAYOUTS as option (option)}
+              <label class="check">
+                <input
+                  type="radio"
+                  name="dock-layout"
+                  value={option}
+                  checked={layout === option}
+                  onchange={() => saveDock({ layout: option })} />
+                <span>{$t(`dock.layout.${option}`)}</span>
+              </label>
+            {/each}
+          </fieldset>
+
+          <p class="hint">{$t("dock.layout.contextMenuHint")}</p>
 
           <div class="field">
             <span class="flabel">{$t("dock.columns")}</span>
@@ -317,7 +323,16 @@
                 ondragend={onOrderDragEnd}>
                 <span class="grip" aria-hidden="true">⠿</span>
                 <span class="orderIcon">{@html iconFor(id)}</span>
-                <span class="orderName">{dockMemberName(id)}</span>
+                <span class="orderName" class:off={!widgetConfig(s, id).visible}>{dockMemberName(id)}</span>
+                <label class="orderShow" title={$t("dock.showService", { service: dockMemberName(id) })}>
+                  <input
+                    type="checkbox"
+                    disabled={!dock.enabled}
+                    checked={widgetConfig(s, id).visible}
+                    aria-label={$t("dock.showService", { service: dockMemberName(id) })}
+                    onchange={(e) => setWidgetVisibility(id, e.currentTarget.checked)} />
+                  <span>{$t("dock.show")}</span>
+                </label>
                 <div class="orderActions">
                   <button type="button" class="tbtn" disabled={!dock.enabled} aria-disabled={i === 0}
                     aria-label={$t("dock.moveUp", { service: dockMemberName(id) })}
@@ -617,6 +632,17 @@
   .check input {
     accent-color: rgb(var(--accent));
   }
+  .layoutOptions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 6px 0 0;
+    border: 0;
+  }
+  .layoutOptions legend {
+    padding: 0;
+  }
   .orderRow {
     display: flex;
     align-items: center;
@@ -653,6 +679,18 @@
   }
   .orderName {
     font-size: 0.82rem;
+  }
+  .orderName.off {
+    opacity: 0.45;
+    text-decoration: line-through;
+  }
+  .orderShow {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    color: rgb(var(--fg-muted));
+    cursor: pointer;
   }
   .orderActions {
     display: flex;

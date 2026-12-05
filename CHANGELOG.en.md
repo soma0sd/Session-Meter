@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.0.0] - 2026-12-05
+
+### Added
+
+- Docked widgets can use a cards, bars, or rings layout. All three support reordering, showing or hiding each service, and a column count, and Antigravity appears as separate Gemini and Claude·GPT entries.
+- The docked window no longer shows a header; open its menu with a right-click.
+- Right-click a single widget or the docked window to open the widget menu near the cursor. On the docked window, right-click is the way into the menu.
+- Added the "Tick Row" widget style (one line, two thin lines for the 5-hour and weekly windows) and "Spark Line" (compact and detailed, a trend line of the 5-hour or weekly usage).
+
+### Changed
+
+- Compact styles show the time until reset for the 5-hour and weekly windows separately. A service without a 5-hour window shows its weekly window only.
+- Merged "Segment Battery" and "Icons Only, One Line" into "Battery Line". Saved choices switch automatically.
+- Reduced text, bars, rings, and padding in every style to shrink the widget.
+
 ## [1.10.0] - 2026-12-04
 
 ### Added
