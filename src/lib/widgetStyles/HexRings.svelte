@@ -49,7 +49,10 @@
       {#if hasSecondary}
         <span class="ss" title={secondaryLabel}>{sShown}%</span>
       {/if}
-      <span class="rs">{formatClock(primaryResetMs)}</span>
+      <span class="rs p">{formatClock(primaryResetMs)}</span>
+      {#if hasSecondary}
+        <span class="rs s">{formatClock(secondaryResetMs)}</span>
+      {/if}
     </div>
   {/if}
 </div>
@@ -58,20 +61,20 @@
   .hx {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
   }
   .hx.compact {
-    gap: 9px;
+    gap: 6px;
   }
   .hexwrap {
     position: relative;
-    width: 84px;
-    height: 84px;
+    width: 66px;
+    height: 66px;
     flex-shrink: 0;
   }
   .hx.compact .hexwrap {
-    width: 56px;
-    height: 56px;
+    width: 44px;
+    height: 44px;
   }
   svg {
     width: 100%;
@@ -106,13 +109,13 @@
       0 0 3px rgb(var(--panel));
   }
   .cpct {
-    font-size: 1.1rem;
+    font-size: 0.95rem;
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
   .cpct.small {
-    font-size: 0.82rem;
+    font-size: 0.72rem;
   }
   .side {
     display: flex;
@@ -120,8 +123,14 @@
     align-items: flex-start;
     gap: 2px;
   }
+  .rs.p {
+    color: rgb(var(--m1) / 0.85);
+  }
+  .rs.s {
+    color: rgb(var(--m2) / 0.85);
+  }
   .rs {
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

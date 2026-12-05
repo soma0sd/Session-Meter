@@ -9,6 +9,7 @@
     secondaryPct,
     hasSecondary = true,
     primaryResetMs,
+    secondaryResetMs,
     primaryLabel,
     secondaryLabel,
   }: WidgetStyleProps = $props();
@@ -20,21 +21,22 @@
 <div class="chip">
   <span class="p" title={primaryLabel}>{pShown}%</span>
   <div class="bar"><div class="fill" style="width:{pShown}%"></div></div>
+  <span class="reset">{formatClock(primaryResetMs)}</span>
   {#if hasSecondary}
     <span class="s" title={secondaryLabel}>{sShown}%</span>
+    <span class="reset">{formatClock(secondaryResetMs)}</span>
   {/if}
-  <span class="reset">{formatClock(primaryResetMs)}</span>
 </div>
 
 <style>
   .chip {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 5px;
     white-space: nowrap;
   }
   .p {
-    font-size: 0.88rem;
+    font-size: 0.8rem;
     font-weight: 800;
     color: rgb(var(--m1));
     font-variant-numeric: tabular-nums;
@@ -46,8 +48,8 @@
     font-variant-numeric: tabular-nums;
   }
   .bar {
-    width: 44px;
-    height: 6px;
+    width: 32px;
+    height: 5px;
     border-radius: 3px;
     background: rgb(var(--track));
     overflow: hidden;
@@ -59,7 +61,7 @@
     transition: width 0.4s cubic-bezier(0.1, 0.8, 0.3, 1);
   }
   .reset {
-    font-size: 0.64rem;
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
   }

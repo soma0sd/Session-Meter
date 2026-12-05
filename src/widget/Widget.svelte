@@ -28,6 +28,9 @@
     type WidgetConfig,
   } from "../lib/ipc";
   import ServiceCell from "./ServiceCell.svelte";
+  import { toUnits } from "../lib/widgetStyles/layouts/pairs";
+  import StackMini from "../lib/widgetStyles/layouts/StackMini.svelte";
+  import RingRow from "../lib/widgetStyles/layouts/RingRow.svelte";
   import { DEFAULT_STYLE, colorsFor, isIconLine, serviceIcons } from "../lib/widgetStyles/types";
 
   // The window is sized to the panel content; this caps how wide a long label can push one
@@ -70,8 +73,7 @@
       return "";
     }
   })();
-  // Group mode: this is the docked window, which hosts every docked service as a cell of one
-  // grid (see dock.rs). Otherwise this window shows exactly one service.
+  // Group mode hosts every docked service (see dock.rs).
   const isGroup = params.get("mode") === "dock" || windowLabel === DOCK_LABEL;
   const myService = isGroup ? "" : (params.get("service") ?? serviceFromLabel(windowLabel));
   const serviceName = SERVICE_NAMES[myService] ?? myService;
@@ -95,16 +97,24 @@
   // `dock::sync` - so the window and the OS-level show/hide always agree).
   let members = $state<string[]>([]);
   const cells = $derived(isGroup ? members : [myService]);
+  const layout = $derived(isGroup ? settings?.dock.layout ?? "grid" : "grid");
+  const layoutCells = $derived(members.map((service) => ({ service, snap: snaps[service] ?? null })));
+  const displayMode = $derived(members[0] ? cellConfig(members[0]).display_mode : "remaining");
+  // Drawable units: Antigravity counts twice (Gemini, Claude/GPT) once it has data.
+  const units = $derived(toUnits(layoutCells));
+  const singleUnits = $derived([{ id: myService, service: myService }]);
   const columns = $derived(
-    isGroup ? Math.max(1, Math.min(settings?.dock.columns ?? 1, Math.max(1, cells.length))) : 1,
+    isGroup ? Math.max(1, Math.min(settings?.dock.columns ?? 1, Math.max(1, units.length))) : 1,
   );
   const maxW = $derived(MAX_CELL_W * columns);
-  // Icon-only layout: every cell uses the icon-only style, so the header row goes away (the
-  // tools live in the kebab menu at the end of the line) and columns size to their content.
+  // Only ServiceCell layouts use per-service icon-only styles.
   const ultra = $derived(
-    cells.length > 0 &&
+    layout === "grid" &&
+      cells.length > 0 &&
       cells.every((svc) => isIconLine(cellConfig(svc).style || DEFAULT_STYLE)),
   );
+  // The docked window never shows a header: its menu opens on right-click.
+  const showHeader = $derived(isGroup ? false : !ultra);
   // The window-level toggles come from the docked group's own config in group mode, and from
   // the service's widget config otherwise.
   const alwaysOnTop = $derived(
@@ -142,6 +152,7 @@
   // Deliberately a function of the *content* width alone: it must not see the panel width, or
   // the header's own width would feed back into the judgement (see `.content` in the styles).
   const collapsed = $derived(ultra || (contentWidth > 0 && contentWidth < ICON_ROW_MIN));
+  const showInlineMenu = $derived(showHeader && !ultra && collapsed);
 
   let panelEl: HTMLElement | undefined;
   let menuEl = $state<HTMLElement | undefined>(undefined);
@@ -212,7 +223,7 @@
     const rect = panelEl.getBoundingClientRect();
     const panelW = Math.ceil(rect.width);
     const panelH = Math.ceil(rect.height);
-    if (panelW < 40 || panelH < 30) return;
+    if (panelW <= 0 || panelH <= 0) return;
 
     const popover = menuOpen ? menuEl : undefined;
     const scale = window.devicePixelRatio || 1;
@@ -285,9 +296,9 @@
     });
   }
 
-  // The kebab menu only exists in the collapsed header; close it when expanding.
+  // Close the inline popover when its header or kebab disappears.
   $effect(() => {
-    if (!collapsed) menuOpen = false;
+    if (!showInlineMenu) menuOpen = false;
   });
 
   // Re-fit when the header layout or popover visibility changes the visual bounds. Content
@@ -297,6 +308,8 @@
     menuOpen;
     collapsed;
     columns;
+    layout;
+    showHeader;
     requestFit();
   });
 
@@ -425,6 +438,12 @@
     menuOpen = !menuOpen;
   }
 
+  function openContextMenu(event: MouseEvent) {
+    event.preventDefault();
+    menuOpen = false;
+    void openWidgetMenu(true).catch(() => {});
+  }
+
   // Navigation items close the menu; toggle items keep it open so several can be flipped.
   function nav(fn: () => void) {
     menuOpen = false;
@@ -465,7 +484,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(event) => {
+<svelte:window oncontextmenu={openContextMenu} onkeydown={(event) => {
   if (event.key === "Escape" && menuOpen) {
     menuOpen = false;
     menuButton?.focus();
@@ -478,9 +497,9 @@
   <div
     class="panel"
     class:group={isGroup}
-    class:ultra
+    class:ultra={ultra && !showHeader}
     bind:this={panelEl}
-    style:max-width={ultra ? "none" : `${maxW}px`}
+    style:max-width={layout === "grid" && !ultra ? `${maxW}px` : undefined}
     style:--m1={serviceColors?.m1}
     style:--m2={serviceColors?.m2}
     onpointerdown={startDrag}>
@@ -510,25 +529,25 @@
       <button class="tool" class:active={alwaysOnTop} title={$t("widget.alwaysOnTop")} aria-label={$t("widget.alwaysOnTop")} onclick={toggleAoT}>{@html PIN}</button>
       <button class="tool" class:active={moveLocked} title={$t("widget.moveLock")} aria-label={$t("widget.moveLock")} onclick={toggleLock}>{@html moveLocked ? LOCK : UNLOCK}</button>
     {/snippet}
-    {#if !ultra}
-    <header>
-      <span class="title">
-        {#if isGroup}
-          <span>{$t("app.name")}</span>
+    {#if showHeader}
+      <header>
+        <span class="title">
+          {#if isGroup}
+            <span>{$t("app.name")}</span>
+          {:else}
+            {#if serviceIcon}<span class="svc-icon">{@html serviceIcon}</span>{/if}
+            <span>{serviceName}</span>
+          {/if}
+        </span>
+        {#if collapsed}
+          {@render kebabButton()}
         {:else}
-          {#if serviceIcon}<span class="svc-icon">{@html serviceIcon}</span>{/if}
-          <span>{serviceName}</span>
+          <div class="tools">{@render toolButtons()}</div>
         {/if}
-      </span>
-      {#if collapsed}
-        {@render kebabButton()}
-      {:else}
-        <div class="tools">{@render toolButtons()}</div>
-      {/if}
-    </header>
+      </header>
     {/if}
 
-    {#if collapsed && menuOpen && !ultra}
+    {#if showInlineMenu && menuOpen}
       <div class="menu" class:up={menuSide === "up"} class:inside={menuSide === "inside"} bind:this={menuEl}
         style:max-height={menuMaxHeight === undefined ? undefined : `${menuMaxHeight}px`}
         style:visibility={menuReady ? undefined : "hidden"}>
@@ -555,25 +574,30 @@
       </div>
     {/if}
 
-    <!-- One cell per service. The docked window packs them row-major into `columns` columns of
-         equal width (the widest cell sets it) and rows of equal height, so the cells line up
-         with no per-window size bookkeeping. -->
-    <div class="content" class:grid={isGroup} class:ultra style:--cols={columns} bind:this={contentEl}>
-      {#each cells as svc, i (svc)}
-        <ServiceCell
-          service={svc}
-          snap={snaps[svc] ?? null}
-          config={cellConfig(svc)}
-          {now}
-          titled={isGroup}
-          sepLeft={isGroup && i % columns !== 0}
-          sepTop={isGroup && i >= columns} />
-      {/each}
+    <div class="content" class:grid={isGroup && layout === "grid"} class:ultra
+      style:--cols={columns} bind:this={contentEl}>
       {#if cells.length === 0}
         <div class="empty">{$t("common.loading")}</div>
+      {:else if layout === "stack-mini"}
+        <StackMini cells={layoutCells} {now} {displayMode} {columns} />
+      {:else if layout === "ring-row"}
+        <RingRow cells={layoutCells} {now} {displayMode} {columns} />
+      {:else}
+        {#each isGroup ? units : singleUnits as u, i (u.id)}
+          {@const svc = u.service}
+          <ServiceCell
+            service={svc}
+            group={u.id.endsWith(":gemini") ? "gemini" : u.id.endsWith(":3p") ? "3p" : null}
+            snap={snaps[svc] ?? null}
+            config={cellConfig(svc)}
+            {now}
+            titled={isGroup}
+            sepLeft={isGroup && i % columns !== 0}
+            sepTop={isGroup && i >= columns} />
+        {/each}
       {/if}
     </div>
-    {#if ultra}{@render kebabButton()}{/if}
+    {#if ultra && !isGroup}{@render kebabButton()}{/if}
   </div>
 </div>
 
@@ -587,7 +611,7 @@
     flex-direction: column;
     /* Hug the content so the window can shrink to it (set by fitWindow). */
     width: max-content;
-    padding: 8px 10px 9px;
+    padding: 6px 8px 7px;
     background: rgb(var(--panel));
     opacity: var(--panel-alpha);
     color: rgb(var(--fg));
@@ -600,7 +624,7 @@
   /* The docked window: the cells carry their own padding, so the panel only keeps a thin
      frame and the header is inset to line up with the first cell's content. */
   .panel.group {
-    padding: 8px 4px 4px;
+    padding: 5px 3px 3px;
   }
   .panel.group header {
     padding: 0 6px;
@@ -626,7 +650,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 7px;
+    margin-bottom: 5px;
     white-space: nowrap;
   }
   .title {

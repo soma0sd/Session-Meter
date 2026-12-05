@@ -45,7 +45,10 @@
       {#if hasSecondary}
         <span class="ss">{sShown}%</span>
       {/if}
-      <span class="rs">{formatClock(primaryResetMs)}</span>
+      <span class="rs p">{formatClock(primaryResetMs)}</span>
+      {#if hasSecondary}
+        <span class="rs s">{formatClock(secondaryResetMs)}</span>
+      {/if}
     </div>
   {/if}
 </div>
@@ -54,20 +57,20 @@
   .da {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
   }
   .da.compact {
-    gap: 9px;
+    gap: 6px;
   }
   .arcwrap {
     position: relative;
-    width: 112px;
-    height: 64px;
+    width: 92px;
+    height: 52px;
     flex-shrink: 0;
   }
   .da.compact .arcwrap {
-    width: 74px;
-    height: 42px;
+    width: 60px;
+    height: 34px;
   }
   svg {
     width: 100%;
@@ -105,7 +108,7 @@
       0 0 3px rgb(var(--panel));
   }
   .da.compact .center {
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 800;
     bottom: -1px;
   }
@@ -115,8 +118,14 @@
     align-items: flex-start;
     gap: 2px;
   }
+  .rs.p {
+    color: rgb(var(--m1) / 0.85);
+  }
+  .rs.s {
+    color: rgb(var(--m2) / 0.85);
+  }
   .rs {
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

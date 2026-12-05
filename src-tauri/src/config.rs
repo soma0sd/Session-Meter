@@ -111,8 +111,10 @@ impl Default for WidgetConfig {
 #[serde(default)]
 pub struct DockConfig {
     pub enabled: bool,
+    #[serde(deserialize_with = "deserialize_dock_layout")]
+    pub layout: String,
     pub columns: u32,
-    /// Service ids in row-major placement order.
+    /// Service ids in placement order.
     pub order: Vec<String>,
     pub opacity: f64,
     pub always_on_top: bool,
@@ -125,6 +127,7 @@ impl Default for DockConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            layout: "grid".to_string(),
             columns: 2,
             order: Vec::new(),
             opacity: 0.9,
@@ -134,6 +137,17 @@ impl Default for DockConfig {
             anchor_y: 0,
         }
     }
+}
+
+pub fn normalize_dock_layout(layout: String) -> String {
+    match layout.as_str() {
+        "grid" | "stack-mini" | "ring-row" => layout,
+        _ => DockConfig::default().layout,
+    }
+}
+
+fn deserialize_dock_layout<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    String::deserialize(d).map(normalize_dock_layout)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -314,9 +328,11 @@ const STYLE_IDS: &[&str] = &[
     "inline-chip-compact",
     "twin-bars-compact",
     "ring-dot-compact",
-    "segment-battery-compact",
     "number-only-compact",
-    "icon-line-compact",
+    "battery-line-compact",
+    "tick-row-compact",
+    "spark-line-detailed",
+    "spark-line-compact",
 ];
 
 /// Styles removed from the catalog, as (old id prefix, replacement id prefix). The variant suffix
@@ -325,6 +341,8 @@ const STYLE_IDS: &[&str] = &[
 const REMOVED_STYLE_PREFIXES: &[(&str, &str)] = &[
     ("concentric-rings-", "hex-rings-"),
     ("vertical-pillars-detailed", "vertical-pillars-compact"),
+    ("segment-battery-", "battery-line-"),
+    ("icon-line-", "battery-line-"),
 ];
 
 /// The replacement for a saved style id that is no longer in the catalog, or `None` when the id is
@@ -716,6 +734,30 @@ mod settings_tests {
     }
 
     #[test]
+    fn existing_dock_defaults_to_grid() {
+        let s = parse_and_migrate(r#"{"dock":{"enabled":true,"columns":3,"order":["codex"]}}"#);
+        assert_eq!(s.dock.layout, "grid");
+        assert!(s.dock.enabled);
+        assert_eq!(s.dock.columns, 3);
+        assert_eq!(s.dock.order, ["codex"]);
+    }
+
+    #[test]
+    fn dock_deserialization_normalizes_unknown_layout_and_ignores_removed_header_key() {
+        for (layout, expected) in [
+            ("grid", "grid"),
+            ("stack-mini", "stack-mini"),
+            ("ring-row", "ring-row"),
+            ("unknown", "grid"),
+        ] {
+            let s = parse_and_migrate(&format!(
+                r#"{{"dock":{{"layout":"{layout}","show_header":false}}}}"#
+            ));
+            assert_eq!(s.dock.layout, expected);
+            }
+    }
+
+    #[test]
     fn session_files_stay_service_scoped() {
         assert_eq!(session_file(crate::service::CLAUDE), "session.dat");
         assert_eq!(session_file(crate::service::CODEX), "session.codex.dat");
@@ -787,7 +829,7 @@ mod settings_tests {
         for (svc, old) in [
             ("claude", "concentric-rings-compact"),
             ("codex", "concentric-rings-detailed"),
-            ("gemini", "focus-slim-compact"),
+            ("gemini", "spark-line-compact"),
         ] {
             let mut w = s.widget(svc);
             w.style = old.to_string();
@@ -796,8 +838,21 @@ mod settings_tests {
         assert!(migrate_removed_styles(&mut s));
         assert_eq!(s.widgets["claude"].style, "hex-rings-compact");
         assert_eq!(s.widgets["codex"].style, "hex-rings-detailed");
-        assert_eq!(s.widgets["gemini"].style, "focus-slim-compact", "other styles stay put");
+        assert_eq!(s.widgets["gemini"].style, "spark-line-compact");
         assert!(!migrate_removed_styles(&mut s), "second pass is a no-op");
+    }
+
+    #[test]
+    fn removed_battery_and_icon_line_styles_map_to_battery_line() {
+        let mut s = parse_and_migrate(
+            r#"{"widgets":{"claude":{"style":"segment-battery-compact"},"codex":{"style":"icon-line-compact"}}}"#,
+        );
+        assert!(!STYLE_IDS.contains(&"segment-battery-compact"));
+        assert!(!STYLE_IDS.contains(&"icon-line-compact"));
+        assert!(migrate_removed_styles(&mut s));
+        assert_eq!(s.widgets["claude"].style, "battery-line-compact");
+        assert_eq!(s.widgets["codex"].style, "battery-line-compact");
+        assert!(!migrate_removed_styles(&mut s));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../i18n";
   import type { UsageSnapshot } from "../ipc";
+  import { getHistory } from "../ipc";
   import { catalogEntry, type DisplayMode } from "./types";
   import FocusSlim from "./FocusSlim.svelte";
   import DualSemiArc from "./DualSemiArc.svelte";
@@ -9,9 +10,10 @@
   import InlineChip from "./InlineChip.svelte";
   import TwinBars from "./TwinBars.svelte";
   import RingDot from "./RingDot.svelte";
-  import SegmentBattery from "./SegmentBattery.svelte";
   import NumberOnly from "./NumberOnly.svelte";
-  import IconLine from "./IconLine.svelte";
+  import BatteryLine from "./BatteryLine.svelte";
+  import TickRow from "./TickRow.svelte";
+  import SparkLine from "./SparkLine.svelte";
 
   // Renders one of the widget-style concepts (in its detailed/compact variant) from a
   // usage snapshot. Shared by the live widget and the style-window preview.
@@ -42,9 +44,10 @@
     inlineChip: InlineChip,
     twinBars: TwinBars,
     ringDot: RingDot,
-    segmentBattery: SegmentBattery,
+    batteryLine: BatteryLine,
+    tickRow: TickRow,
+    sparkLine: SparkLine,
     numberOnly: NumberOnly,
-    iconLine: IconLine,
   };
 
   const entry = $derived(catalogEntry(styleId));
@@ -90,6 +93,38 @@
   const primaryLabel = $derived(windowLabel(primaryKeyOverride ?? snapshot.primary_key, "five_hour"));
   const secondaryLabel = $derived(windowLabel(secondaryKey, "seven_day"));
   const hasSecondary = $derived(secondary !== null);
+
+  // Trend line (SparkLine only): the primary window's recent history, in the displayed unit.
+  // A picked bucket pair (Antigravity groups) has no per-bucket history, so it stays flat.
+  let history = $state<number[]>([]);
+  const wantsHistory = $derived(entry.concept === "sparkLine" && primaryKeyOverride === null);
+  const weeklyPrimary = $derived(/weekly|seven_day/.test(snapshot.primary_key ?? ""));
+  $effect(() => {
+    snapshot.fetched_at;
+    if (!wantsHistory) {
+      history = [];
+      return;
+    }
+    const spanMs = weeklyPrimary ? 7 * 86_400_000 : 5 * 3_600_000;
+    const range = weeklyPrimary ? "7d" : "24h";
+    let cancelled = false;
+    void getHistory(range, snapshot.service_id)
+      .then((pts) => {
+        if (cancelled) return;
+        const cutoff = Date.now() - spanMs;
+        history = pts.flatMap((p) =>
+          Date.parse(p.at) >= cutoff && p.five_hour !== null
+            ? [displayMode === "remaining" ? p.five_hour : 100 - p.five_hour]
+            : [],
+        );
+      })
+      .catch(() => {
+        if (!cancelled) history = [];
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
 </script>
 
 <Comp
@@ -101,4 +136,5 @@
   {primaryResetMs}
   {secondaryResetMs}
   {primaryLabel}
-  {secondaryLabel} />
+  {secondaryLabel}
+  {history} />

@@ -25,6 +25,7 @@
     titled = false,
     sepLeft = false,
     sepTop = false,
+    group = null,
   }: {
     service: string;
     snap: UsageSnapshot | null;
@@ -37,11 +38,21 @@
      *  column / first row. */
     sepLeft?: boolean;
     sepTop?: boolean;
+    /** Antigravity placed as two cells: show only this model group ("gemini" or "3p"). */
+    group?: "gemini" | "3p" | null;
   } = $props();
 
   const colors = $derived(colorsFor(service));
-  const name = $derived(SERVICE_NAMES[service] ?? service);
-  const icon = $derived(serviceIcons[service] ?? "");
+  const name = $derived(
+    group === "gemini"
+      ? $t("widgetStyle.groupGemini")
+      : group === "3p"
+        ? $t("widgetStyle.groupThirdParty")
+        : (SERVICE_NAMES[service] ?? service),
+  );
+  const icon = $derived(
+    group === "gemini" ? serviceIcons.gemini : group === "3p" ? serviceIcons.claude : (serviceIcons[service] ?? ""),
+  );
   const isAntigravity = $derived(service === "antigravity_ide");
   const styleId = $derived(config.style || DEFAULT_STYLE);
   // Icon-only style: the service's icon sits left of its gauge on one line, with no title row.
@@ -73,7 +84,15 @@
     </div>
   {:else}
     <div class="body">
-      {#if isAntigravity}
+      {#if group}
+        <WidgetStyle
+          {styleId}
+          snapshot={snap}
+          {now}
+          displayMode={config.display_mode}
+          primaryKeyOverride={`${group}-5h`}
+          secondaryKeyOverride={`${group}-weekly`} />
+      {:else if isAntigravity}
         <AntigravityPair {styleId} snapshot={snap} {now} displayMode={config.display_mode} />
       {:else}
         <WidgetStyle {styleId} snapshot={snap} {now} displayMode={config.display_mode} />
@@ -92,14 +111,14 @@
     overflow: hidden;
   }
   .cell.titled {
-    padding: 6px 9px 7px;
+    padding: 4px 7px 5px;
   }
   /* Icon-only: icon and readout share one line; the cell is as tall as one gauge. */
   .cell.iconLine {
     flex-direction: row;
     align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
+    gap: 6px;
+    padding: 3px 8px;
   }
   .cell.iconLine .body {
     flex: 0 0 auto;
@@ -109,8 +128,8 @@
     padding: 0 4px;
   }
   .svc-icon.lead :global(svg) {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
   }
   .cell.sepLeft {
     border-left: 1px solid rgb(var(--border));
@@ -121,9 +140,9 @@
   .ctitle {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    margin-bottom: 5px;
-    font-size: 0.7rem;
+    gap: 4px;
+    margin-bottom: 3px;
+    font-size: 0.66rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     color: rgb(var(--fg-muted));

@@ -10,6 +10,7 @@
     secondaryPct,
     hasSecondary = true,
     primaryResetMs,
+    secondaryResetMs,
   }: WidgetStyleProps = $props();
 
   const pShown = $derived(shownPct(primaryPct, displayMode));
@@ -28,19 +29,35 @@
     </svg>
     <span class="num">{pShown}</span>
   </div>
-  <span class="reset">{formatClock(primaryResetMs)}</span>
+  <div class="resets">
+    <span class="reset p">{formatClock(primaryResetMs)}</span>
+    {#if hasSecondary}
+      <span class="reset s">{formatClock(secondaryResetMs)}</span>
+    {/if}
+  </div>
 </div>
 
 <style>
   .rd {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 5px;
+  }
+  .resets {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .reset.p {
+    color: rgb(var(--m1) / 0.85);
+  }
+  .reset.s {
+    color: rgb(var(--m2) / 0.85);
   }
   .wrap {
     position: relative;
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
     flex-shrink: 0;
   }
   svg {
@@ -66,13 +83,13 @@
     inset: 0;
     display: grid;
     place-items: center;
-    font-size: 0.66rem;
+    font-size: 0.6rem;
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
   .reset {
-    font-size: 0.64rem;
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
