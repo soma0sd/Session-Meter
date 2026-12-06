@@ -8,10 +8,59 @@
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use reqwest::header::{HeaderMap, CONTENT_TYPE, SET_COOKIE};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::AppError;
 use crate::state::AppState;
+
+pub fn is_browser_challenge(code: u16, headers: &HeaderMap) -> bool {
+    headers
+        .get("cf-mitigated")
+        .is_some_and(|value| value == "challenge")
+        || (matches!(code, 401 | 403)
+            && headers
+                .get(CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.to_ascii_lowercase().starts_with("text/html")))
+}
+
+/// The persisted header is shared across API paths. Only merge same-host cookies scoped to `/`.
+pub fn merge_response_cookies(header: &mut String, response: &HeaderMap, host: &str) {
+    let mut pairs: Vec<String> = header
+        .split(';')
+        .map(str::trim)
+        .filter(|pair| !pair.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let mut changed = false;
+    for cookie in response
+        .get_all(SET_COOKIE)
+        .iter()
+        .filter_map(|value| wry::cookie::Cookie::parse(value.to_str().ok()?).ok())
+    {
+        if cookie.path() != Some("/") || cookie.domain().is_some_and(|domain| domain != host) {
+            continue;
+        }
+        let expired = match cookie.max_age() {
+            Some(age) => !age.is_positive(),
+            None => cookie.expires_datetime().is_some_and(|date| date <= time::OffsetDateTime::now_utc()),
+        };
+        let name = cookie.name();
+        let value = cookie.value();
+        if name.is_empty() || name.contains([';', '=', '\r', '\n']) || value.contains([';', '\r', '\n']) {
+            continue;
+        }
+        changed = true;
+        pairs.retain(|pair| pair.split_once('=').is_none_or(|(key, _)| key.trim() != name));
+        if !expired && !value.is_empty() {
+            pairs.push(format!("{name}={value}"));
+        }
+    }
+    if changed && !pairs.is_empty() {
+        *header = pairs.join("; ");
+    }
+}
 
 fn cookie_origin(service: &str) -> Result<url::Url, AppError> {
     let origin = match service {
@@ -92,52 +141,13 @@ pub fn spawn_capture_watch(app: AppHandle, service: String) -> Option<u64> {
                 eprintln!("[cg] login capture timed out");
                 break;
             }
-            match capture_cookie(&app, &service).await {
-                Ok(cookie) => {
-                    let Some(client) = app.try_state::<AppState>().map(|s| s.client.clone()) else {
-                        break;
-                    };
-                    match crate::service::fetch_with_cookie(&service, &client, &cookie).await {
-                        Ok(snapshot) => {
-                            if !capture_is_current(&app, generation) {
-                                break;
-                            }
-                            if let Err(error) = crate::config::save_cookie(&app, &service, &cookie) {
-                                eprintln!("[cg] could not save {service} session: {error}");
-                                // A validated webview cookie is not a signed-in app session
-                                // until its encrypted persistence succeeds.  Surface the failure
-                                // without publishing a success event or creating a widget.
-                                crate::usage::mark_status(&app, &service, "error");
-                                if let Some(w) = app.get_webview_window("login") {
-                                    let _ = w.close();
-                                }
-                                break;
-                            }
-                            let org = snapshot.organization_name.clone();
-                            let email = snapshot.account_email.clone();
-                            eprintln!(
-                                "[cg] captured {service} session: org='{}' buckets={}",
-                                org, snapshot.buckets.len()
-                            );
-                            crate::usage::apply_snapshot(&app, snapshot);
-                            let _ = app.emit(
-                                "session://changed",
-                                serde_json::json!({ "service": service, "logged_in": true, "org_name": org, "email": email }),
-                            );
-                            let app_for_windows = app.clone();
-                            let _ = app.run_on_main_thread(move || {
-                                crate::windows::reconcile_widget_visibility(&app_for_windows);
-                            });
-                            if let Some(w) = app.get_webview_window("login") {
-                                let _ = w.close();
-                            }
-                            break;
-                        }
-                        Err(e) => eprintln!("[cg] cookie captured but fetch failed: {e}"),
-                    }
-                }
-                Err(AppError::NoSession) => { /* not signed in yet, keep waiting */ }
-                Err(e) => eprintln!("[cg] capture watch error: {e}"),
+            let Some(client) = app.try_state::<AppState>().map(|s| s.client.clone()) else {
+                break;
+            };
+            match validate_capture(&app, &service, &client, generation).await {
+                Ok(_) => break,
+                Err(AppError::NoSession) => {}
+                Err(error) => eprintln!("[cg] login capture ({service}): {error}"),
             }
         }
         if let Some(st) = app.try_state::<AppState>() {
@@ -147,6 +157,47 @@ pub fn spawn_capture_watch(app: AppHandle, service: String) -> Option<u64> {
         }
     });
     Some(generation)
+}
+
+pub async fn validate_capture(
+    app: &AppHandle,
+    service: &str,
+    client: &reqwest::Client,
+    generation: u64,
+) -> Result<crate::api::UsageSnapshot, AppError> {
+    static CAPTURE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _capture = CAPTURE.lock().await;
+    if !capture_is_current(app, generation) {
+        return Err(AppError::NoSession);
+    }
+    let mut cookie = capture_cookie(app, service).await?;
+    let snapshot = crate::service::fetch_with_cookie(service, client, &mut cookie).await?;
+    {
+        let _session = crate::config::session_lock();
+        if !capture_is_current(app, generation) {
+            return Err(AppError::NoSession);
+        }
+        crate::config::save_cookie(app, service, &cookie)?;
+        cancel_capture_watch(app);
+        crate::usage::apply_snapshot(app, snapshot.clone());
+        let _ = app.emit(
+            "session://changed",
+            serde_json::json!({
+                "service": service,
+                "logged_in": true,
+                "org_name": &snapshot.organization_name,
+                "email": &snapshot.account_email
+            }),
+        );
+    }
+    let app_for_windows = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        crate::windows::reconcile_widget_visibility(&app_for_windows);
+    });
+    if let Some(win) = app.get_webview_window("login") {
+        let _ = win.close();
+    }
+    Ok(snapshot)
 }
 
 /// Invalidate the active browser-login watcher before hiding or reusing the shared webview.
@@ -165,4 +216,41 @@ pub fn capture_is_current(app: &AppHandle, generation: u64) -> bool {
                 && state.login_capture_generation.load(Ordering::SeqCst) == generation
         })
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn response_cookies_rotate_without_discarding_other_cookies() {
+        let mut cookie = "sessionKey=old; activitySessionId=keep; cf_clearance=old".to_string();
+        let mut headers = HeaderMap::new();
+        for value in [
+            "sessionKey=new; Path=/; Domain=.claude.ai; Secure; HttpOnly",
+            "cf_clearance=expired; Path=/; Max-Age=0",
+            "sessionKey=wrong; Path=/; Domain=example.com",
+            "sessionKey=wrong; Path=/settings",
+            "bad value",
+        ] {
+            headers.append(SET_COOKIE, value.parse().unwrap());
+        }
+        merge_response_cookies(&mut cookie, &headers, "claude.ai");
+        assert_eq!(cookie, "activitySessionId=keep; sessionKey=new");
+    }
+
+    #[test]
+    fn response_cookies_replace_codex_session_chunks() {
+        let mut cookie = "__Secure-next-auth.session-token=old; other=value".to_string();
+        let mut headers = HeaderMap::new();
+        for value in [
+            "__Secure-next-auth.session-token=old; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+            "__Secure-next-auth.session-token.0=new-a; Path=/",
+            "__Secure-next-auth.session-token.1=new-b; Path=/",
+        ] {
+            headers.append(SET_COOKIE, value.parse().unwrap());
+        }
+        merge_response_cookies(&mut cookie, &headers, "chatgpt.com");
+        assert_eq!(cookie, "other=value; __Secure-next-auth.session-token.0=new-a; __Secure-next-auth.session-token.1=new-b");
+    }
 }

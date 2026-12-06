@@ -8,6 +8,8 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -202,22 +204,36 @@ fn data_dir(app: &AppHandle) -> Option<PathBuf> {
 /// so a crash or hard process exit leaves either the old or the new complete file, never a
 /// half-written one.
 fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), AppError> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static SEQ: AtomicU64 = AtomicU64::new(0);
     let bytes = serde_json::to_vec_pretty(value).map_err(|e| AppError::Other(e.to_string()))?;
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    // A unique temp name per write so concurrent savers (the UI thread and the poller
-    // thread) never share a temp file: each writes its own complete file, then the atomic
-    // rename publishes it (last writer wins, but the target is always a whole valid file).
-    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = path.with_extension(format!("tmp{seq}"));
-    fs::write(&tmp, &bytes).map_err(|e| AppError::Other(e.to_string()))?;
-    fs::rename(&tmp, path).map_err(|e| {
-        let _ = fs::remove_file(&tmp);
-        AppError::Other(e.to_string())
-    })
+    write_atomic(path, &bytes)
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    use std::io::{ErrorKind, Write};
+
+    let result = (|| -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let (tmp, mut file) = loop {
+            let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+            let tmp = path.with_extension(format!("tmp-{}-{seq}", std::process::id()));
+            match fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
+                Ok(file) => break (tmp, file),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error),
+            }
+        };
+        let written = file.write_all(bytes).and_then(|()| file.sync_all());
+        drop(file);
+        let published = written.and_then(|()| fs::rename(&tmp, path));
+        if published.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        published
+    })();
+    result.map_err(|e| AppError::Other(e.to_string()))
 }
 
 fn read_json_file<T: DeserializeOwned>(path: &Path) -> Option<T> {
@@ -528,6 +544,24 @@ fn move_map_key(obj: &mut serde_json::Map<String, serde_json::Value>, old: &str,
 
 // --- session credential (per service; user-scoped file; DPAPI-encrypted on Windows) ---
 
+/// Serialize session file and status changes with login, logout and completed refreshes.
+pub fn session_lock() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+/// Track replacements even when a new login returns the same cookie bytes.
+pub fn session_revision(service: &str) -> &'static AtomicU64 {
+    static CLAUDE: AtomicU64 = AtomicU64::new(0);
+    static CODEX: AtomicU64 = AtomicU64::new(0);
+    static GEMINI: AtomicU64 = AtomicU64::new(0);
+    match service {
+        crate::service::CODEX => &CODEX,
+        crate::service::GEMINI => &GEMINI,
+        _ => &CLAUDE,
+    }
+}
+
 fn session_path(app: &AppHandle, service: &str) -> Option<PathBuf> {
     app.path()
         .app_data_dir()
@@ -559,34 +593,54 @@ fn clear_invalid_session_marker(app: &AppHandle, service: &str) -> Result<(), Ap
 pub fn save_cookie(app: &AppHandle, service: &str, cookie: &str) -> Result<(), AppError> {
     let path =
         session_path(app, service).ok_or_else(|| AppError::Other("no app data dir".to_string()))?;
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
     let bytes = encrypt_secret(cookie.as_bytes())?;
-    std::fs::write(&path, bytes).map_err(|e| AppError::Other(e.to_string()))?;
+    write_atomic(&path, &bytes)?;
+    session_revision(service).fetch_add(1, Ordering::Relaxed);
     // Do this last: an interruption while storing the new cookie remains fail-closed because
     // `load_cookie` keeps honoring the invalid-session marker until the replacement is complete.
     clear_invalid_session_marker(app, service)
 }
 
 pub fn load_cookie(app: &AppHandle, service: &str) -> Option<String> {
-    if invalid_session_path(app, service).is_some_and(|path| path.exists()) {
-        return None;
+    read_cookie(app, service).ok().flatten()
+}
+
+pub fn read_cookie(app: &AppHandle, service: &str) -> Result<Option<String>, AppError> {
+    let marker = invalid_session_path(app, service)
+        .ok_or_else(|| AppError::Other("no app data dir".to_string()))?;
+    if marker.try_exists().map_err(|e| AppError::Other(e.to_string()))? {
+        return Ok(None);
     }
-    let raw = std::fs::read(session_path(app, service)?).ok()?;
+    let path = session_path(app, service)
+        .ok_or_else(|| AppError::Other("no app data dir".to_string()))?;
+    read_session_file(&path)
+}
+
+fn read_session_file(path: &Path) -> Result<Option<String>, AppError> {
+    let raw = match fs::read(path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(AppError::Other(error.to_string())),
+    };
+    // A read/decryption failure must leave the credential available for the next attempt.
+    let invalid = || AppError::Other("could not decrypt stored session".to_string());
     if raw.is_empty() {
-        return None;
+        return Err(invalid());
     }
-    // A blob that will not decrypt (legacy plaintext, or copied from another user/machine)
-    // is treated as "no session" so the app prompts a fresh login rather than trusting it.
-    let plain = decrypt_secret(&raw)?;
-    String::from_utf8(plain).ok().filter(|s| !s.trim().is_empty())
+    let plain = decrypt_secret(&raw).ok_or_else(invalid)?;
+    String::from_utf8(plain)
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(Some)
+        .ok_or_else(invalid)
 }
 
 pub fn clear_cookie(app: &AppHandle, service: &str) -> Result<(), AppError> {
     let path =
         session_path(app, service).ok_or_else(|| AppError::Other("no app data dir".to_string()))?;
-    remove_file_if_exists(&path)
+    remove_file_if_exists(&path)?;
+    session_revision(service).fetch_add(1, Ordering::Relaxed);
+    Ok(())
 }
 
 fn write_invalid_session_marker(app: &AppHandle, service: &str) -> Result<(), AppError> {
@@ -781,6 +835,31 @@ mod settings_tests {
         assert!(remove_file_if_exists(&root.join("missing.dat")).is_ok());
         assert!(remove_file_if_exists(&root).is_err());
         fs::remove_dir_all(root).expect("test cleanup");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn session_atomic_write_preserves_previous_file_and_failed_decryption_is_read_only() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let root = std::env::temp_dir().join(format!("sessionmeter-session-test-{}", std::process::id()));
+        let path = root.join("session.dat");
+        assert!(read_session_file(&path).unwrap().is_none());
+        let original = b"old encrypted bytes";
+        write_atomic(&path, original).unwrap();
+        let locked = fs::OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
+        let replacement = b"new encrypted bytes";
+        assert!(write_atomic(&path, replacement).is_err());
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+        drop(locked);
+        write_atomic(&path, replacement).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), replacement);
+
+        assert!(read_session_file(&path).is_err());
+        assert_eq!(fs::read(&path).unwrap(), replacement);
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
     }
 
     #[test]

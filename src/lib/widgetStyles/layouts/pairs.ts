@@ -1,5 +1,5 @@
 import type { UsageSnapshot } from "../../ipc";
-import { colorsFor, serviceIcons } from "../types";
+import { colorsFor, iconFor } from "../types";
 
 /** One drawable unit of a placement layout: a service, or - for Antigravity - one of its two
  *  model groups (Gemini, Claude/GPT). `primary`/`secondary` are the window readouts; a service
@@ -40,14 +40,14 @@ export function toUnits(cells: Array<{ service: string; snap: UsageSnapshot | nu
     const ready = snap !== null && snap.status === "ok";
     if (service === "antigravity_ide" && ready && snap) {
       const groups = [
-        { id: "gemini", name: "Gemini", icon: serviceIcons.gemini },
-        { id: "3p", name: "Claude·GPT", icon: serviceIcons.claude },
+        { id: "gemini", name: "Gemini", icon: iconFor("gemini") },
+        { id: "3p", name: "Claude·GPT", icon: iconFor("claude") },
       ];
       for (const g of groups) {
         out.push({
           id: `${service}:${g.id}`,
           service,
-          name: g.name,
+          name: `${NAMES[service]} · ${g.name}`,
           icon: g.icon,
           m1,
           m2,
@@ -62,7 +62,7 @@ export function toUnits(cells: Array<{ service: string; snap: UsageSnapshot | nu
       id: service,
       service,
       name: NAMES[service] ?? service,
-      icon: serviceIcons[service] ?? "",
+      icon: iconFor(service),
       m1,
       m2,
       primary: ready && snap ? win(snap.five_hour) : null,

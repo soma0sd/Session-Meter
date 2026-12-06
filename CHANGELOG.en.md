@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.1.0] - 2026-12-06
+
+### Added
+
+- Added automatic login session refresh about six hours after each service's last authentication attempt and after Windows resumes from sleep.
+
+### Changed
+
+- Docked bar rows, ring rows, compact cells, and Antigravity groups now use service icons in place of colored dots and service names. The accessible names are preserved.
+
+### Fixed
+
+- Fixed an issue where temporary failures (HTTP 403 or 5xx responses, Cloudflare challenges, or network errors) or a single authentication rejection could delete a login session. Sessions are invalidated only after two confirmed authentication rejections.
+- Session files are now written atomically. The app keeps them if decryption fails at startup and saves cookies that the server updates.
+- Fixed an issue where the Claude widget stayed visible after signing out of Claude while another service was still signed in. The signed-out Claude widget appears as a sign-in prompt only when no service is signed in.
+
 ## [2.0.0] - 2026-12-05
 
 ### Added

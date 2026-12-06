@@ -12,7 +12,7 @@
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -33,35 +33,37 @@ const LOGGED_IN_MARKER: &str = "webview-profile";
 // scrape firing while the login window is open, or right as the login process tears down) risks a
 // WebView2 profile-lock/contention hang. Only one helper runs at a time.
 static GEMINI_BUSY: AtomicBool = AtomicBool::new(false);
+static LOGIN_BUSY: AtomicBool = AtomicBool::new(false);
+static LOGIN_EPOCH: AtomicU64 = AtomicU64::new(0);
 
 /// RAII guard for `GEMINI_BUSY`; releases on drop so every early-return path clears it.
-struct BusyGuard;
+struct BusyGuard(&'static AtomicBool);
 impl BusyGuard {
     /// Non-blocking: returns None if a helper is already running (caller should skip).
-    fn try_acquire() -> Option<BusyGuard> {
-        if GEMINI_BUSY.swap(true, Ordering::SeqCst) {
+    fn try_acquire(flag: &'static AtomicBool) -> Option<BusyGuard> {
+        if flag.swap(true, Ordering::SeqCst) {
             None
         } else {
-            Some(BusyGuard)
+            Some(BusyGuard(flag))
         }
     }
-    /// Blocking: waits up to `max` for an in-flight helper to finish, then takes the slot anyway
-    /// (a stuck helper must not permanently block a user-initiated login).
-    fn acquire_waiting(max: Duration) -> BusyGuard {
+    /// Blocking: wait for an in-flight scrape to release the shared WebView2 profile.
+    fn acquire_waiting(max: Duration) -> Option<BusyGuard> {
         let start = Instant::now();
-        while GEMINI_BUSY.swap(true, Ordering::SeqCst) {
+        loop {
+            if let Some(guard) = Self::try_acquire(&GEMINI_BUSY) {
+                return Some(guard);
+            }
             if start.elapsed() > max {
-                GEMINI_BUSY.store(true, Ordering::SeqCst);
-                break;
+                return None;
             }
             std::thread::sleep(Duration::from_millis(300));
         }
-        BusyGuard
     }
 }
 impl Drop for BusyGuard {
     fn drop(&mut self) {
-        GEMINI_BUSY.store(false, Ordering::SeqCst);
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 
@@ -83,11 +85,9 @@ struct ScrapeResult {
 
 /// Dedicated WebView2 user-data-folder for the helper processes, isolated from the main app's
 /// profile. Login persists here so a later scrape is already signed in.
-fn helper_udf(app: &AppHandle) -> PathBuf {
-    app.path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir())
-        .join("gemini_profile")
+fn helper_udf(app: &AppHandle) -> std::io::Result<PathBuf> {
+    let data_dir = app.path().app_data_dir().map_err(std::io::Error::other)?;
+    Ok(data_dir.join("gemini_profile"))
 }
 
 /// Relaunch our own binary in a Gemini helper mode ("login" or "scrape") as a separate process.
@@ -95,14 +95,14 @@ fn spawn_helper(app: &AppHandle, mode: &str) -> std::io::Result<Child> {
     let exe = std::env::current_exe()?;
     Command::new(exe)
         .env("SM_GEMINI_MODE", mode)
-        .env("SM_GEMINI_UDF", helper_udf(app))
+        .env("SM_GEMINI_UDF", helper_udf(app)?)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
 }
 
-/// Read the child's single `SM_RESULT <payload>` line, bounded by `timeout`; then kill the child
-/// (closing its webview window) and reap it. Returns the payload, or None on timeout/EOF.
+/// Read the child's single `SM_RESULT <payload>` line, bounded by `timeout`. Give the helper time
+/// to exit normally so WebView2 can close its profile before the next scraper starts.
 fn read_result(child: &mut Child, timeout: Duration) -> Option<String> {
     let stdout = child.stdout.take()?;
     let (tx, rx) = mpsc::channel();
@@ -115,6 +115,16 @@ fn read_result(child: &mut Child, timeout: Duration) -> Option<String> {
         }
     });
     let payload = rx.recv_timeout(timeout).ok();
+    if payload.is_some() {
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(2) {
+            match child.try_wait() {
+                Ok(Some(_)) => return payload,
+                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+                Err(_) => break,
+            }
+        }
+    }
     let _ = child.kill();
     let _ = child.wait();
     payload
@@ -173,12 +183,24 @@ fn build_snapshot(json: &str) -> Result<UsageSnapshot, AppError> {
 /// Open the Gemini sign-in in a SEPARATE process. On success, mark the service signed in and kick
 /// an immediate scrape so the widget populates. Runs entirely off the main thread.
 pub fn start_login(app: &AppHandle) {
+    let Some(login) = BusyGuard::try_acquire(&LOGIN_BUSY) else {
+        return;
+    };
+    let epoch = {
+        let _session = crate::config::session_lock();
+        LOGIN_EPOCH.fetch_add(1, Ordering::SeqCst) + 1
+    };
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        // Hold the helper slot only for the login itself; release it before the kick-scrape below
-        // so that scrape can take the slot cleanly (no overlap on the shared profile).
-        let result = {
-            let _guard = BusyGuard::acquire_waiting(Duration::from_secs(8));
+        let _login = login;
+        {
+            let Some(_guard) = BusyGuard::acquire_waiting(Duration::from_secs(48)) else {
+                eprintln!("[cg] Gemini login helper busy");
+                return;
+            };
+            if LOGIN_EPOCH.load(Ordering::SeqCst) != epoch {
+                return;
+            }
             let mut child = match spawn_helper(&app, "login") {
                 Ok(c) => c,
                 Err(e) => {
@@ -187,37 +209,41 @@ pub fn start_login(app: &AppHandle) {
                 }
             };
             eprintln!("[cg][ag] login helper spawned");
-            read_result(&mut child, Duration::from_secs(295))
-        };
-        match result.as_deref() {
-            Some("LOGIN_OK") => {
-                eprintln!("[cg][ag] google session captured (helper)");
-                let _ = crate::config::save_cookie(&app, GEMINI, LOGGED_IN_MARKER);
-                let _ = app.emit(
-                    "session://changed",
-                    serde_json::json!({ "service": GEMINI, "logged_in": true, "org_name": "Gemini", "email": "" }),
-                );
-                let app2 = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    if let Ok(snap) = fetch(&app2, &reqwest::Client::new()).await {
-                        crate::usage::apply_snapshot(&app2, snap);
-                    }
-                });
+            if read_result(&mut child, Duration::from_secs(295)).as_deref() != Some("LOGIN_OK") {
+                return;
             }
-            other => eprintln!("[cg][ag] login helper ended: {other:?}"),
+            let _session = crate::config::session_lock();
+            if LOGIN_EPOCH.load(Ordering::SeqCst) != epoch {
+                return;
+            }
+            if let Err(error) = crate::config::save_cookie(&app, GEMINI, LOGGED_IN_MARKER) {
+                eprintln!("[cg] could not save Gemini session: {error}");
+                return;
+            }
+            crate::usage::mark_status(&app, GEMINI, "ok");
+            let _ = app.emit(
+                "session://changed",
+                serde_json::json!({ "service": GEMINI, "logged_in": true, "org_name": "Gemini", "email": "" }),
+            );
         }
+        tauri::async_runtime::spawn(async move {
+            if let Some(client) = app.try_state::<crate::state::AppState>().map(|s| s.client.clone()) {
+                let _ = crate::service::refresh(&app, GEMINI, &client).await;
+            }
+        });
     });
 }
 
-/// Single entry point for `service::fetch`: scrape /usage in a separate process.
-pub async fn fetch(app: &AppHandle, _client: &reqwest::Client) -> Result<UsageSnapshot, AppError> {
-    if crate::config::load_cookie(app, GEMINI).is_none() {
-        return Err(AppError::NoSession);
-    }
+pub fn cancel_login() {
+    LOGIN_EPOCH.fetch_add(1, Ordering::SeqCst);
+}
+
+/// Scrape /usage in a separate process. The caller checks the stored profile marker.
+pub async fn fetch(app: &AppHandle) -> Result<UsageSnapshot, AppError> {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         // Skip this scrape if a login window or another scrape is already driving the profile.
-        let _guard = match BusyGuard::try_acquire() {
+        let _guard = match BusyGuard::try_acquire(&GEMINI_BUSY) {
             Some(g) => g,
             None => return Err(AppError::Other("gemini helper busy".to_string())),
         };

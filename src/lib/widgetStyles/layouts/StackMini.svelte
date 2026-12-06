@@ -1,11 +1,12 @@
 <script lang="ts">
   import { formatClock } from "../../countdown";
   import type { UsageSnapshot } from "../../ipc";
+  import ServiceIcon from "../ServiceIcon.svelte";
   import { shownPct, type DisplayMode } from "../types";
   import { toUnits } from "./pairs";
 
   // Placement layout "stack-mini": one 17px row per service (Antigravity: per model group) in
-  // placement order. Each row: brand dot, a bar for the primary window with a hairline for the
+  // placement order. Each row: service icon, a bar for the primary window with a hairline for the
   // secondary one, then both readouts with their own reset clocks.
   let {
     cells,
@@ -26,7 +27,7 @@
 <div class="sm" style="--cols: {Math.max(1, Math.min(columns, units.length))}">
   {#each units as u (u.id)}
     <div class="row" style="--m1: {u.m1}; --m2: {u.m2};" title={u.name}>
-      <i class="dot"></i>
+      <ServiceIcon icon={u.icon} name={u.name} size={11} />
       {#if u.primary}
         {@const p = shownPct(u.primary.utilization, displayMode)}
         <div class="bars">
@@ -41,8 +42,6 @@
           <span class="sv">{shownPct(u.secondary.utilization, displayMode)}%</span>
           <span class="rs">{formatClock(resetMs(u.secondary.resetsAt))}</span>
         {/if}
-      {:else}
-        <span class="rs">{u.name}</span>
       {/if}
     </div>
   {/each}
@@ -62,13 +61,6 @@
     gap: 5px;
     height: 17px;
     white-space: nowrap;
-  }
-  .dot {
-    width: 6px;
-    height: 6px;
-    flex: none;
-    border-radius: 50%;
-    background: rgb(var(--m1));
   }
   .bars {
     display: flex;

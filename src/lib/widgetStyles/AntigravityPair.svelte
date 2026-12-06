@@ -2,7 +2,8 @@
   import { t } from "../i18n";
   import type { UsageSnapshot } from "../ipc";
   import WidgetStyle from "./WidgetStyle.svelte";
-  import { catalogEntry, isIconLine, serviceIcons, type DisplayMode } from "./types";
+  import ServiceIcon from "./ServiceIcon.svelte";
+  import { catalogEntry, iconFor, isIconLine, type DisplayMode } from "./types";
 
   // Antigravity reports two model groups (Gemini, Claude/GPT), each with a 5-hour and a weekly
   // window. Rather than a switch that shows one group at a time, this renders the chosen style
@@ -25,8 +26,8 @@
   // tooltip).
   const iconOnly = $derived(isIconLine(styleId));
   const groups = [
-    { id: "gemini", name: "widgetStyle.groupGemini", icon: serviceIcons.gemini },
-    { id: "3p", name: "widgetStyle.groupThirdParty", icon: serviceIcons.claude },
+    { id: "gemini", name: "widgetStyle.groupGemini", icon: iconFor("gemini") },
+    { id: "3p", name: "widgetStyle.groupThirdParty", icon: iconFor("claude") },
   ];
 </script>
 
@@ -34,8 +35,12 @@
   {#each groups as g (g.id)}
     <div class="grp" title={iconOnly ? $t(g.name) : undefined}>
       <div class="ghead">
-        <span class="gicon">{@html g.icon}</span>
-        {#if !iconOnly}<span>{$t(g.name)}</span>{/if}
+        {#if compact}
+          <ServiceIcon icon={g.icon} name={$t(g.name)} size={11} />
+        {:else}
+          <span class="gicon">{@html g.icon}</span>
+          <span>{$t(g.name)}</span>
+        {/if}
       </div>
       <WidgetStyle
         {styleId}

@@ -51,11 +51,9 @@ pub async fn refresh_now(
     service: Option<String>,
 ) -> Result<UsageSnapshot, String> {
     let service = crate::service::normalize(service.as_deref());
-    let snapshot = crate::service::fetch(&app, &service, &state.client)
+    crate::service::refresh(&app, &service, &state.client)
         .await
-        .map_err(|e| e.to_string())?;
-    crate::usage::apply_snapshot(&app, snapshot.clone());
-    Ok(snapshot)
+        .map_err(|e| e.to_string())
 }
 
 /// Usage history within the retention window, optionally narrowed to "24h"/"7d"/"30d".
@@ -346,45 +344,12 @@ pub async fn capture_session(
     if service == crate::service::CODEX {
         return Err("Codex sign-in is captured by the isolated login helper".to_string());
     }
-    let cookie = auth::capture_cookie(&app, &service)
+    let generation = state.login_capture_generation.load(std::sync::atomic::Ordering::SeqCst);
+    let snapshot = auth::validate_capture(&app, &service, &state.client, generation)
         .await
-        .map_err(|e| e.to_string())?;
-    let snapshot = crate::service::fetch_with_cookie(&service, &state.client, &cookie)
-        .await
-        .map_err(|e| e.to_string())?;
-    if let Err(error) = config::save_cookie(&app, &service, &cookie) {
-        // Keep this public command fail-closed like the browser watcher: the snapshot must not
-        // become a signed-in UI state until the encrypted cookie has been persisted.
-        crate::usage::mark_status(&app, &service, "error");
-        return Err(error.to_string());
-    }
-    eprintln!(
-        "[cg] captured session: org='{}' buckets={}",
-        snapshot.organization_name,
-        snapshot.buckets.len()
-    );
-
-    let org_name = snapshot.organization_name.clone();
-    let email = snapshot.account_email.clone();
-    if service == crate::service::CLAUDE {
-        let mut settings = state.settings.lock().unwrap();
-        settings.org_name = org_name.clone();
-        settings.account_email = email.clone();
-        let _ = config::save(&app, &settings);
-    }
-    crate::usage::apply_snapshot(&app, snapshot);
-    let _ = app.emit(
-        "session://changed",
-        serde_json::json!({ "service": &service, "logged_in": true, "org_name": &org_name, "email": &email }),
-    );
-    let app_for_windows = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        windows::reconcile_widget_visibility(&app_for_windows);
-    });
-
-    if let Some(win) = app.get_webview_window("login") {
-        let _ = win.close();
-    }
+        .map_err(|error| error.to_string())?;
+    let org_name = snapshot.organization_name;
+    let email = snapshot.account_email;
     Ok(SessionStatus {
         logged_in: true,
         org_name,
@@ -402,15 +367,21 @@ pub fn clear_session(
     if service == crate::service::CODEX {
         return crate::codex::clear_session(&app).map_err(|error| error.to_string());
     }
-    config::clear_cookie(&app, &service).map_err(|e| e.to_string())?;
-    crate::usage::mark_status(&app, &service, "not_logged_in");
-    // Drops the signed-out service's own widget (or its cell in the docked window). This
-    // command is synchronous, so it already runs on the main thread the window ops need.
+    {
+        let _session = config::session_lock();
+        if service == crate::service::CLAUDE {
+            auth::cancel_capture_watch(&app);
+        } else if service == crate::service::GEMINI {
+            crate::gemini::cancel_login();
+        }
+        config::clear_cookie(&app, &service).map_err(|e| e.to_string())?;
+        crate::usage::mark_status(&app, &service, "not_logged_in");
+        let _ = app.emit(
+            "session://changed",
+            serde_json::json!({ "service": service, "logged_in": false, "org_name": "", "email": "" }),
+        );
+    }
     windows::reconcile_widget_visibility(&app);
-    let _ = app.emit(
-        "session://changed",
-        serde_json::json!({ "service": service, "logged_in": false, "org_name": "", "email": "" }),
-    );
     Ok(())
 }
 

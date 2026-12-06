@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::{
@@ -25,7 +24,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
 use crate::api::{Bucket, UsageSnapshot, WindowUsage};
-use crate::config;
+use crate::config::{self, session_lock};
 use crate::error::AppError;
 use crate::state::AppState;
 
@@ -47,7 +46,6 @@ const SESSION_TIMEOUT: Duration = Duration::from_secs(35);
 // present duplicate login windows at the same time.
 static CODEX_LOGIN_BUSY: AtomicBool = AtomicBool::new(false);
 static CODEX_LOGIN_EPOCH: AtomicU64 = AtomicU64::new(0);
-static CODEX_SESSION_LOCK: Mutex<()> = Mutex::new(());
 
 /// The encrypted Codex credential deliberately persists only the browser session and the user
 /// agent that established its Cloudflare challenge. OAuth bearer tokens are reacquired from the
@@ -105,12 +103,6 @@ impl Drop for LoginGuard {
     fn drop(&mut self) {
         CODEX_LOGIN_BUSY.store(false, Ordering::SeqCst);
     }
-}
-
-fn session_lock() -> MutexGuard<'static, ()> {
-    CODEX_SESSION_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn login_is_current(epoch: u64) -> bool {
@@ -225,11 +217,30 @@ pub fn parse_usage(raw: &Value) -> Result<UsageSnapshot, AppError> {
 /// of being persisted beside the DPAPI-encrypted cookie.
 pub async fn fetch_usage(
     client: &reqwest::Client,
-    cookie_or_session: &str,
+    cookie_or_session: &mut String,
 ) -> Result<UsageSnapshot, AppError> {
-    let session = CodexSession::decode(cookie_or_session)?;
-    let credentials = fetch_session_credentials(client, &session).await?;
+    let (session, credentials) = refresh_credentials(client, cookie_or_session).await?;
     fetch_usage_with_credentials(client, &session, credentials).await
+}
+
+pub async fn refresh_session(
+    client: &reqwest::Client,
+    cookie_or_session: &mut String,
+) -> Result<(), AppError> {
+    refresh_credentials(client, cookie_or_session).await.map(|_| ())
+}
+
+async fn refresh_credentials(
+    client: &reqwest::Client,
+    cookie_or_session: &mut String,
+) -> Result<(CodexSession, SessionCredentials), AppError> {
+    let mut session = CodexSession::decode(cookie_or_session)?;
+    let old_cookie = session.cookie.clone();
+    let credentials = fetch_session_credentials(client, &mut session).await?;
+    if session.cookie != old_cookie {
+        *cookie_or_session = session.encode()?;
+    }
+    Ok((session, credentials))
 }
 
 async fn fetch_usage_with_credentials(
@@ -238,7 +249,10 @@ async fn fetch_usage_with_credentials(
     credentials: SessionCredentials,
 ) -> Result<UsageSnapshot, AppError> {
     let resp = usage_request(client, session, &credentials).send().await?;
-    ensure_response_success(&resp)?;
+    ensure_response_success(&resp).map_err(|error| match error {
+        AppError::Unauthorized => AppError::Http("Codex usage bearer was rejected".to_string()),
+        other => other,
+    })?;
     let raw = resp
         .json::<Value>()
         .await
@@ -277,7 +291,7 @@ fn usage_request(
 
 async fn fetch_session_credentials(
     client: &reqwest::Client,
-    session: &CodexSession,
+    session: &mut CodexSession,
 ) -> Result<SessionCredentials, AppError> {
     let mut request = client
         .get(SESSION_URL)
@@ -293,17 +307,30 @@ async fn fetch_session_credentials(
     // expired. Recheck in a disposable browser with the same encrypted cookie instead.
     if response_requires_browser(&resp) {
         eprintln!("[cg] Codex session requires browser verification");
-        let session = session.clone();
-        return tauri::async_runtime::spawn_blocking(move || fetch_browser_credentials(&session))
+        let input = session.clone();
+        let (credentials, updated_session) = tauri::async_runtime::spawn_blocking(move || fetch_browser_credentials(&input))
             .await
-            .map_err(|_| AppError::Http("Codex browser verification failed".to_string()))?;
+            .map_err(|_| AppError::Http("Codex browser verification failed".to_string()))??;
+        if let Some(updated) = updated_session {
+            session.cookie = updated.cookie;
+        }
+        return Ok(credentials);
+    }
+    if resp.url().origin().ascii_serialization() != CHATGPT_ORIGIN {
+        return Err(AppError::Http("unexpected Codex session redirect".to_string()));
     }
     ensure_response_success(&resp)?;
+    if resp.url().path() == "/auth/login" {
+        return Err(AppError::Unauthorized);
+    }
+    let headers = resp.headers().clone();
     let raw = resp
         .json::<Value>()
         .await
         .map_err(|error| AppError::Parse(error.to_string()))?;
-    parse_session_credentials(&raw)
+    let credentials = parse_session_credentials(&raw)?;
+    crate::auth::merge_response_cookies(&mut session.cookie, &headers, "chatgpt.com");
+    Ok(credentials)
 }
 
 fn parse_session_credentials(raw: &Value) -> Result<SessionCredentials, AppError> {
@@ -390,88 +417,6 @@ fn is_safe_header_value(value: &str) -> bool {
 
 fn is_safe_user_agent(value: &str) -> bool {
     is_safe_header_value(value) && value.len() <= 512
-}
-
-/// Invalidate only the exact browser session that produced an unauthorised poll result. A
-/// background poll can finish while a new login persists another session; the shared lock keeps
-/// this comparison, invalidation, and UI transition ordered with login and logout.
-///
-/// `true` means this poll owned the current session and transitioned it to signed out. `false`
-/// means a newer login or logout won the race, so its newer UI state is left untouched.
-pub fn invalidate_session_if_current(
-    app: &AppHandle,
-    expected_session: &str,
-) -> Result<bool, AppError> {
-    let _session_guard = session_lock();
-    let current_session = config::load_cookie(app, crate::service::CODEX);
-    if !session_matches_expected(current_session.as_deref(), expected_session) {
-        return Ok(false);
-    }
-
-    let invalidation_result = config::invalidate_cookie(app, crate::service::CODEX);
-    // Keep the state/event update inside the same lock. If a login starts immediately after the
-    // invalidation, it will persist its verified snapshot only after this old poll has finished.
-    crate::usage::mark_status(app, crate::service::CODEX, "unauthorized");
-    let _ = app.emit(
-        "session://changed",
-        serde_json::json!({
-            "service": crate::service::CODEX,
-            "logged_in": false,
-            "org_name": "",
-        }),
-    );
-    invalidation_result.map(|()| true)
-}
-
-/// Apply a successful Codex poll only while the browser session that initiated it is still the
-/// persisted session. The lock keeps this comparison and every `apply_snapshot` side effect
-/// ordered with logout and completed login persistence.
-///
-/// `true` means the snapshot was applied. `false` means logout or a newer login won the race,
-/// so history, notifications, tray, and frontend state remain untouched by the stale result.
-pub fn apply_snapshot_if_session_current(
-    app: &AppHandle,
-    expected_session: &str,
-    snapshot: UsageSnapshot,
-) -> bool {
-    let _session_guard = session_lock();
-    let current_session = config::load_cookie(app, crate::service::CODEX);
-    transition_if_session_matches(current_session.as_deref(), expected_session, || {
-        crate::usage::apply_snapshot(app, snapshot);
-    })
-}
-
-/// Mark a Codex poll failure only while the session that initiated the request remains current.
-/// This uses the same critical section as successful snapshots so an old transport or parse
-/// failure cannot replace a completed login or logout status with `error`.
-pub fn mark_status_if_session_current(
-    app: &AppHandle,
-    expected_session: &str,
-    status: &str,
-) -> bool {
-    let _session_guard = session_lock();
-    let current_session = config::load_cookie(app, crate::service::CODEX);
-    transition_if_session_matches(current_session.as_deref(), expected_session, || {
-        crate::usage::mark_status(app, crate::service::CODEX, status);
-    })
-}
-
-fn session_matches_expected(current_session: Option<&str>, expected_session: &str) -> bool {
-    current_session == Some(expected_session)
-}
-
-/// Keep tests focused on the side-effect boundary while the public wrappers above own the
-/// session lock and persistence read.
-fn transition_if_session_matches(
-    current_session: Option<&str>,
-    expected_session: &str,
-    transition: impl FnOnce(),
-) -> bool {
-    if !session_matches_expected(current_session, expected_session) {
-        return false;
-    }
-    transition();
-    true
 }
 
 /// Start a disposable, isolated Codex login webview. The helper detects an authenticated browser
@@ -740,7 +685,7 @@ fn helper_credentials(payload: &str) -> Option<Result<SessionCredentials, AppErr
     Some(parse_session_credentials(&result.session))
 }
 
-fn fetch_browser_credentials(session: &CodexSession) -> Result<SessionCredentials, AppError> {
+fn fetch_browser_credentials(session: &CodexSession) -> Result<(SessionCredentials, Option<CodexSession>), AppError> {
     let profile = helper_profile_dir();
     std::fs::create_dir_all(&profile)
         .map_err(|_| AppError::Http("Codex browser profile unavailable".to_string()))?;
@@ -773,11 +718,12 @@ fn fetch_browser_credentials(session: &CodexSession) -> Result<SessionCredential
         let epoch = CODEX_LOGIN_EPOCH.load(Ordering::SeqCst);
         let result = read_result(&mut child, SESSION_TIMEOUT, epoch)
             .ok_or_else(|| AppError::Http("Codex browser verification timed out".to_string()))?;
-        helper_credentials(&result).unwrap_or_else(|| {
+        let credentials = helper_credentials(&result).unwrap_or_else(|| {
             Err(AppError::Http(
                 "Codex browser verification unavailable".to_string(),
             ))
-        })
+        })?;
+        Ok((credentials, helper_session(&result)))
     })();
     cleanup_helper_profile(&profile);
     result
@@ -788,14 +734,7 @@ fn response_requires_browser(response: &reqwest::Response) -> bool {
 }
 
 fn is_browser_challenge(code: u16, headers: &reqwest::header::HeaderMap) -> bool {
-    headers
-        .get("cf-mitigated")
-        .is_some_and(|value| value == "challenge")
-        || (code == 403
-            && headers
-                .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|value| value.to_str().ok())
-                .is_some_and(|value| value.to_ascii_lowercase().starts_with("text/html")))
+    crate::auth::is_browser_challenge(code, headers)
 }
 
 fn ensure_response_success(response: &reqwest::Response) -> Result<(), AppError> {
@@ -810,13 +749,14 @@ fn ensure_success(code: u16, headers: &reqwest::header::HeaderMap) -> Result<(),
     }
     match code {
         200..=299 => Ok(()),
-        401 | 403 => Err(AppError::Unauthorized),
+        401 => Err(AppError::Unauthorized),
         _ => Err(AppError::Http(format!("HTTP {code}"))),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::service::{session_matches_expected, transition_if_session_matches};
     use serde_json::json;
 
     use super::*;
@@ -915,7 +855,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_auth_statuses_to_session_expiry() {
+    fn only_unauthorized_status_indicates_session_rejection() {
         let headers = reqwest::header::HeaderMap::new();
         assert!(matches!(
             ensure_success(401, &headers),
@@ -923,7 +863,7 @@ mod tests {
         ));
         assert!(matches!(
             ensure_success(403, &headers),
-            Err(AppError::Unauthorized)
+            Err(AppError::Http(_))
         ));
         assert!(matches!(
             ensure_success(500, &headers),
@@ -957,7 +897,7 @@ mod tests {
         );
         assert!(matches!(
             ensure_success(403, &headers),
-            Err(AppError::Unauthorized)
+            Err(AppError::Http(_))
         ));
     }
 
@@ -1096,7 +1036,7 @@ mod tests {
             || {
                 applied = true;
             }
-        ));
+        ).is_some());
         assert!(applied);
     }
 
@@ -1122,9 +1062,9 @@ mod tests {
         let old_session = r#"{"cookie":"old","user_agent":"UA"}"#;
         let mut marked_error = false;
 
-        assert!(!transition_if_session_matches(None, old_session, || {
+        assert!(transition_if_session_matches(None, old_session, || {
             marked_error = true;
-        }));
+        }).is_none());
         assert!(!marked_error);
     }
 
@@ -1134,13 +1074,13 @@ mod tests {
         let new_session = r#"{"cookie":"new","user_agent":"UA"}"#;
         let mut marked_error = false;
 
-        assert!(!transition_if_session_matches(
+        assert!(transition_if_session_matches(
             Some(new_session),
             old_session,
             || {
                 marked_error = true;
             },
-        ));
+        ).is_none());
         assert!(!marked_error);
     }
 

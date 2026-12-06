@@ -6,7 +6,7 @@
 - 분류 · 유틸리티 및 도구
 - 설명 · 세션미터는 Claude, Codex, Gemini, Antigravity IDE의 구독 한도와 초기화 시각을 Windows 트레이, 데스크톱 위젯, 통계 창에서 표시합니다. 위젯은 서비스별로 표시하거나 하나의 창에 모아 배치할 수 있습니다. 통계에서 사용 이력을 조회하고, 정해 둔 사용률에 도달하면 Windows 알림을 받을 수 있습니다.
 - 연결 · Claude, Codex, Gemini 조회에는 해당 서비스 계정 연결이 필요합니다. Antigravity 조회에는 로컬 IDE 또는 agy CLI가 필요합니다. 서비스 사업자가 제공하는 공식 앱이나 공식 연동은 아닙니다.
-- 새로운 기능 · 도킹 위젯에 카드형, 막대형, 원형 배치를 추가했고 서비스별 표시 여부, 순서, 열 개수를 설정할 수 있습니다. Antigravity는 Gemini와 Claude·GPT를 따로 표시합니다. 컴팩트 스타일은 5시간과 주간 초기화 시간을 각각 보여 주며, 위젯을 우클릭하면 메뉴가 열립니다. 틱 로우와 스파크라인 스타일을 추가했습니다.
+- 새로운 기능 · 컴팩트 위젯과 막대형·원형 도킹 배치에 서비스 아이콘을 표시합니다. 일시적 오류로 로그인이 풀리던 문제를 수정했으며, 세션은 약 6시간마다 그리고 Windows 절전 복귀 후 자동으로 갱신됩니다. 다른 서비스에 로그인한 상태에서 Claude에서 로그아웃하면 Claude 위젯이 숨겨집니다.
 
 ## English
 
@@ -14,31 +14,31 @@
 - Category · Utilities & tools
 - Description · SessionMeter displays subscription quotas and reset times for Claude, Codex, Gemini, and Antigravity IDE. Open a widget for each service or arrange multiple services in one desktop window. The statistics window shows usage history, and Windows notifications alert you at selected usage thresholds.
 - Connections · Connect your own Claude, Codex, or Gemini account to view its quota. Antigravity monitoring uses the local IDE or the installed agy CLI. This is an independent app and uses unofficial service integrations.
-- Release notes · Docked widgets now offer cards, bars, and rings layouts with per-service show/hide, ordering, and a column count. Antigravity shows Gemini and Claude·GPT separately. Compact styles show the 5-hour and weekly reset times, and right-clicking a widget opens its menu. Added the Tick Row and Spark Line styles.
+- Release notes · Compact widgets and docked bar and ring layouts now show service icons. Temporary errors no longer sign you out, and sessions refresh automatically about every six hours and after Windows resumes from sleep. The Claude widget hides after sign-out if another service is still signed in.
 
 ## 日本語
 
 - Product name: SessionMeter
 - Description: Claude、Codex、Gemini、Antigravity IDE のサブスクリプション使用枠とリセット時刻を、Windows のタスクトレイ、デスクトップウィジェット、統計ウィンドウで確認できます。ウィジェットを1つのウィンドウにまとめ、使用履歴を確認し、設定した使用率に達すると通知を受け取れます。Claude、Codex、Gemini には各サービスへのログインが必要です。Antigravity はローカルの IDE または agy CLI を使用します。SessionMeter は非公式の連携を使用する独立したアプリです。
-- Release notes: ドック表示にカード型・バー型・リング型の配置を追加し、サービスごとの表示切り替え、順序、列数を設定できるようにしました。Antigravity は Gemini と Claude·GPT を別々に表示します。コンパクトスタイルは5時間と週間のリセット時間を個別に表示し、ウィジェットを右クリックするとメニューが開きます。Tick Row と Spark Line スタイルを追加しました。
+- Release notes: コンパクトウィジェットとドックのバー型・リング型にサービスのアイコンを表示します。一時的なエラーでログアウトする問題を修正し、約6時間ごとと Windows のスリープ復帰後にセッションを自動更新します。他のサービスにログインしている状態で Claude からログアウトすると、Claude ウィジェットが非表示になります。
 
 ## 简体中文
 
 - Product name: SessionMeter
 - Description: 在 Windows 系统托盘、桌面小组件和统计窗口中查看 Claude、Codex、Gemini 和 Antigravity IDE 的订阅配额及重置时间。可以将小组件合并到同一窗口、查看用量历史，并在达到设定的使用比例时收到通知。Claude、Codex 和 Gemini 需要登录各自的服务。Antigravity 使用本地 IDE 或 agy CLI。SessionMeter 是一款使用非官方集成的独立应用。
-- Release notes: 停靠小组件新增卡片式、条形式、环形式布局，可按服务设置显示、顺序和列数。Antigravity 分别显示 Gemini 和 Claude·GPT。紧凑样式分别显示 5 小时和每周的重置时间，右键单击小组件即可打开菜单。新增 Tick Row 和 Spark Line 样式。
+- Release notes: 紧凑小组件以及条形和环形停靠布局现在显示服务图标。修复了临时错误导致退出登录的问题，登录会话约每 6 小时及 Windows 从睡眠状态恢复后自动刷新。如果其他服务仍处于登录状态，退出 Claude 后会隐藏 Claude 小组件。
 
 ## Deutsch
 
 - Product name: SessionMeter
 - Description: Zeige Abonnementkontingente und Zurücksetzungszeiten für Claude, Codex, Gemini und Antigravity IDE im Windows-Infobereich, in Desktop-Widgets und in der Statistik an. Gruppiere Widgets in einem Fenster, sieh dir den Nutzungsverlauf an und lass dich bei festgelegten Grenzwerten benachrichtigen. Für Claude, Codex und Gemini ist eine Anmeldung beim jeweiligen Dienst nötig. Antigravity verwendet die lokale IDE oder die agy-CLI. SessionMeter ist eine unabhängige App mit inoffiziellen Integrationen.
-- Release notes: Angedockte Widgets bieten jetzt Karten-, Balken- und Ringanordnung mit Anzeige je Dienst, Reihenfolge und Spaltenzahl. Antigravity zeigt Gemini und Claude·GPT getrennt. Kompakte Stile zeigen die Zurücksetzungszeiten für 5 Stunden und Woche einzeln, und ein Rechtsklick öffnet das Widget-Menü. Neue Stile: Tick Row und Spark Line.
+- Release notes: Kompakte Widgets sowie angedockte Balken- und Ringlayouts zeigen Dienstsymbole. Vorübergehende Fehler führen nicht mehr zur Abmeldung, und Sitzungen werden etwa alle sechs Stunden sowie nach dem Aufwachen von Windows automatisch aktualisiert. Das Claude-Widget wird nach der Abmeldung ausgeblendet, wenn ein anderer Dienst noch angemeldet ist.
 
 ## Español
 
 - Product name: SessionMeter
 - Description: Consulta las cuotas de suscripción y los horarios de restablecimiento de Claude, Codex, Gemini y Antigravity IDE en la bandeja de Windows, los widgets del escritorio y la ventana de estadísticas. Agrupa los widgets en una ventana, revisa el historial de uso y recibe avisos al alcanzar los umbrales configurados. Claude, Codex y Gemini requieren iniciar sesión en el servicio correspondiente. Antigravity usa el IDE local o la CLI agy. SessionMeter es una aplicación independiente con integraciones no oficiales.
-- Release notes: Los widgets acoplados ofrecen disposiciones en tarjetas, barras y anillos, con visibilidad por servicio, orden y número de columnas. Antigravity muestra Gemini y Claude·GPT por separado. Los estilos compactos muestran por separado los restablecimientos de 5 horas y semanal, y el clic derecho abre el menú del widget. Nuevos estilos: Tick Row y Spark Line.
+- Release notes: Los widgets compactos y los diseños acoplados de barras y anillos muestran iconos de servicio. Los errores temporales ya no cierran las sesiones, que se actualizan automáticamente cada seis horas aproximadamente y cuando Windows sale de la suspensión. Al cerrar sesión en Claude, su widget se oculta si sigue abierta la sesión de otro servicio.
 
 ## 공통 정보
 

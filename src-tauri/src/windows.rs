@@ -186,17 +186,18 @@ pub fn is_widget_window(label: &str) -> bool {
     label == DOCK_LABEL || service_from_widget_label(label).is_some()
 }
 
-/// Services that should have a widget at all: Claude always (shown even before sign-in), plus
-/// any other logged-in service. Whether a given one gets its own window or a cell in the
-/// docked window is decided per service in `reconcile_widget_visibility`.
+/// Services that should have a widget at all: every logged-in service. Claude is the one
+/// exception in the other direction: while nothing at all is signed in it still gets a widget
+/// (the first-run sign-in prompt), but once another service is signed in a signed-out Claude
+/// no longer keeps a widget. Whether a given one gets its own window or a cell in the docked
+/// window is decided per service in `reconcile_widget_visibility`.
 fn widget_services(app: &AppHandle) -> Vec<String> {
-    let mut v = vec!["claude".to_string()];
-    for s in crate::service::logged_in(app) {
-        if s != "claude" && !v.contains(&s) {
-            v.push(s);
-        }
+    let v = crate::service::logged_in(app);
+    if v.is_empty() {
+        vec!["claude".to_string()]
+    } else {
+        v
     }
-    v
 }
 
 /// Apply a widget window's layering: always-on-top, and taskbar presence as its inverse. A
@@ -528,9 +529,6 @@ pub fn apply_widget_visible(app: &AppHandle, service: &str, visible: bool) {
 /// persisted visibility preference remains unchanged so the widget returns automatically after
 /// the next successful login. The docked window drops the service on the next reconcile.
 pub fn hide_runtime_widget(app: &AppHandle, service: &str) {
-    if service == crate::service::CLAUDE {
-        return;
-    }
     set_service_window_shown(app, service, false);
 }
 
@@ -604,7 +602,7 @@ pub fn toggle_widget(app: &AppHandle) {
 pub fn reconcile_widget_visibility(app: &AppHandle) {
     let active = widget_services(app);
     for &svc in crate::service::all() {
-        if svc != crate::service::CLAUDE && !active.iter().any(|id| id == svc) {
+        if !active.iter().any(|id| id == svc) {
             hide_runtime_widget(app, svc);
         }
     }
