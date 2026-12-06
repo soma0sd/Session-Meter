@@ -2,7 +2,8 @@
   import { t } from "../lib/i18n";
   import WidgetStyle from "../lib/widgetStyles/WidgetStyle.svelte";
   import AntigravityPair from "../lib/widgetStyles/AntigravityPair.svelte";
-  import { DEFAULT_STYLE, colorsFor, isIconLine, serviceIcons } from "../lib/widgetStyles/types";
+  import ServiceIcon from "../lib/widgetStyles/ServiceIcon.svelte";
+  import { DEFAULT_STYLE, catalogEntry, colorsFor, iconFor, isIconLine } from "../lib/widgetStyles/types";
   import type { UsageSnapshot, WidgetConfig } from "../lib/ipc";
 
   // One service's usage readout: the styled body, or the loading / signed-out / not-running
@@ -51,23 +52,29 @@
         : (SERVICE_NAMES[service] ?? service),
   );
   const icon = $derived(
-    group === "gemini" ? serviceIcons.gemini : group === "3p" ? serviceIcons.claude : (serviceIcons[service] ?? ""),
+    iconFor(group === "gemini" ? "gemini" : group === "3p" ? "claude" : service),
   );
+  const iconName = $derived(group ? `${SERVICE_NAMES[service] ?? service} · ${name}` : name);
   const isAntigravity = $derived(service === "antigravity_ide");
   const styleId = $derived(config.style || DEFAULT_STYLE);
+  const compact = $derived(catalogEntry(styleId).variant === "compact");
   // Icon-only style: the service's icon sits left of its gauge on one line, with no title row.
   const iconLine = $derived(isIconLine(styleId));
 </script>
 
 <!-- The metric colours are scoped to the cell (not the document) so the docked window can
      show every service in its own brand colours side by side. -->
-<div class="cell" class:titled class:iconLine class:sepLeft class:sepTop title={iconLine ? name : undefined} style="--m1: {colors.m1}; --m2: {colors.m2};">
+<div class="cell" class:titled class:iconLine class:sepLeft class:sepTop title={iconLine ? iconName : undefined} style="--m1: {colors.m1}; --m2: {colors.m2};">
   {#if iconLine}
-    {#if icon}<span class="svc-icon lead">{@html icon}</span>{/if}
+    <ServiceIcon {icon} name={iconName} size={14} />
   {:else if titled}
     <div class="ctitle">
-      {#if icon}<span class="svc-icon">{@html icon}</span>{/if}
-      <span>{name}</span>
+      {#if compact}
+        <ServiceIcon {icon} name={iconName} />
+      {:else}
+        {#if icon}<span class="svc-icon">{@html icon}</span>{/if}
+        <span>{name}</span>
+      {/if}
     </div>
   {/if}
   {#if snap === null}
@@ -126,10 +133,6 @@
   .cell.iconLine .empty {
     flex: 0 0 auto;
     padding: 0 4px;
-  }
-  .svc-icon.lead :global(svg) {
-    width: 14px;
-    height: 14px;
   }
   .cell.sepLeft {
     border-left: 1px solid rgb(var(--border));

@@ -28,10 +28,11 @@
     type WidgetConfig,
   } from "../lib/ipc";
   import ServiceCell from "./ServiceCell.svelte";
+  import ServiceIcon from "../lib/widgetStyles/ServiceIcon.svelte";
   import { toUnits } from "../lib/widgetStyles/layouts/pairs";
   import StackMini from "../lib/widgetStyles/layouts/StackMini.svelte";
   import RingRow from "../lib/widgetStyles/layouts/RingRow.svelte";
-  import { DEFAULT_STYLE, colorsFor, isIconLine, serviceIcons } from "../lib/widgetStyles/types";
+  import { DEFAULT_STYLE, catalogEntry, colorsFor, iconFor, isIconLine } from "../lib/widgetStyles/types";
 
   // The window is sized to the panel content; this caps how wide a long label can push one
   // service's cell. The docked window allows this much per column.
@@ -77,7 +78,7 @@
   const isGroup = params.get("mode") === "dock" || windowLabel === DOCK_LABEL;
   const myService = isGroup ? "" : (params.get("service") ?? serviceFromLabel(windowLabel));
   const serviceName = SERVICE_NAMES[myService] ?? myService;
-  const serviceIcon = isGroup ? "" : (serviceIcons[myService] ?? "");
+  const serviceIcon = iconFor(myService);
   const serviceColors = isGroup ? null : colorsFor(myService);
 
   const KEBAB = `<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="8" cy="3.4" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.6" r="1.35"/></svg>`;
@@ -115,6 +116,7 @@
   );
   // The docked window never shows a header: its menu opens on right-click.
   const showHeader = $derived(isGroup ? false : !ultra);
+  const compactHeader = $derived(catalogEntry(cellConfig(myService).style || DEFAULT_STYLE).variant === "compact");
   // The window-level toggles come from the docked group's own config in group mode, and from
   // the service's widget config otherwise.
   const alwaysOnTop = $derived(
@@ -534,6 +536,8 @@
         <span class="title">
           {#if isGroup}
             <span>{$t("app.name")}</span>
+          {:else if compactHeader}
+            <ServiceIcon icon={serviceIcon} name={serviceName} />
           {:else}
             {#if serviceIcon}<span class="svc-icon">{@html serviceIcon}</span>{/if}
             <span>{serviceName}</span>

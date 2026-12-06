@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatClock } from "../../countdown";
   import type { UsageSnapshot } from "../../ipc";
+  import ServiceIcon from "../ServiceIcon.svelte";
   import { shownPct, type DisplayMode } from "../types";
   import { toUnits } from "./pairs";
 
@@ -33,6 +34,7 @@
 <div class="rr" style="--cols: {Math.max(1, Math.min(columns, units.length))}">
   {#each units as u (u.id)}
     <div class="unit" style="--m1: {u.m1}; --m2: {u.m2};" title={u.name}>
+      <ServiceIcon icon={u.icon} name={u.name} size={11} />
       {#if u.primary}
         {@const p = shownPct(u.primary.utilization, displayMode)}
         <div class="ring">
@@ -52,8 +54,6 @@
         {#if u.secondary}
           <span class="rs s">{formatClock(resetMs(u.secondary.resetsAt))}</span>
         {/if}
-      {:else}
-        <span class="rs">{u.name}</span>
       {/if}
     </div>
   {/each}
