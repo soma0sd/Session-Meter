@@ -84,28 +84,46 @@ pub fn build_client() -> reqwest::Client {
         .unwrap_or_else(|_| reqwest::Client::new())
 }
 
-/// GET a JSON endpoint under `/api`, mapping auth failures to `Unauthorized`.
-pub async fn get_json(
+fn ensure_success(url: &url::Url, code: u16, headers: &reqwest::header::HeaderMap) -> Result<(), AppError> {
+    if crate::auth::is_browser_challenge(code, headers) {
+        return Err(AppError::Http("Claude browser verification required".to_string()));
+    }
+    if url.origin().ascii_serialization() == "https://claude.ai" {
+        if code == 401 {
+            return Err(AppError::Unauthorized);
+        }
+        if (200..300).contains(&code) && matches!(url.path(), "/login" | "/login/") {
+            return Err(AppError::Unauthorized);
+        }
+    }
+    if (200..300).contains(&code) {
+        Ok(())
+    } else {
+        Err(AppError::Http(format!("HTTP {code}")))
+    }
+}
+
+async fn get_json(
     client: &reqwest::Client,
-    cookie: &str,
+    cookie: &mut String,
     path: &str,
 ) -> Result<Value, AppError> {
     let resp = client
         .get(format!("{BASE}{path}"))
-        .header(reqwest::header::COOKIE, cookie)
+        .header(reqwest::header::COOKIE, cookie.as_str())
         .header(reqwest::header::ACCEPT, "application/json")
         .send()
         .await?;
-    let code = resp.status().as_u16();
-    if code == 401 || code == 403 {
-        return Err(AppError::Unauthorized);
+    ensure_success(resp.url(), resp.status().as_u16(), resp.headers())?;
+    if resp.url().origin().ascii_serialization() != "https://claude.ai" {
+        return Err(AppError::Http("unexpected Claude API redirect".to_string()));
     }
-    if !resp.status().is_success() {
-        return Err(AppError::Http(format!("HTTP {code}")));
-    }
-    resp.json::<Value>()
+    let headers = resp.headers().clone();
+    let raw = resp.json::<Value>()
         .await
-        .map_err(|e| AppError::Parse(e.to_string()))
+        .map_err(|e| AppError::Parse(e.to_string()))?;
+    crate::auth::merge_response_cookies(cookie, &headers, "claude.ai");
+    Ok(raw)
 }
 
 fn humanize(key: &str) -> String {
@@ -325,10 +343,15 @@ fn extract_email(v: &Value) -> Option<String> {
     None
 }
 
+/// Touch the authenticated endpoint used by the usage poll and merge its response cookies.
+pub async fn refresh_session(client: &reqwest::Client, cookie: &mut String) -> Result<(), AppError> {
+    get_json(client, cookie, "/organizations").await.map(|_| ())
+}
+
 /// Full fetch: resolve the first organization, then its usage, then a display name.
 pub async fn fetch_usage(
     client: &reqwest::Client,
-    cookie: &str,
+    cookie: &mut String,
 ) -> Result<UsageSnapshot, AppError> {
     let orgs = get_json(client, cookie, "/organizations").await?;
     let org = orgs
@@ -366,6 +389,23 @@ pub async fn fetch_usage(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_claude_auth_rejections_are_unauthorized() {
+        let api = "https://claude.ai/api/organizations".parse().unwrap();
+        let login = "https://claude.ai/login?returnTo=%2Fsettings".parse().unwrap();
+        let other = "https://example.com/login".parse().unwrap();
+        let mut headers = reqwest::header::HeaderMap::new();
+        assert!(matches!(ensure_success(&api, 401, &headers), Err(AppError::Unauthorized)));
+        assert!(matches!(ensure_success(&login, 200, &headers), Err(AppError::Unauthorized)));
+        assert!(ensure_success(&other, 200, &headers).is_ok());
+        for status in [403, 429, 500, 503] {
+            assert!(matches!(ensure_success(&api, status, &headers), Err(AppError::Http(_))));
+        }
+        headers.insert("cf-mitigated", "challenge".parse().unwrap());
+        assert!(matches!(ensure_success(&api, 401, &headers), Err(AppError::Http(_))));
+        assert!(matches!(ensure_success(&login, 200, &headers), Err(AppError::Http(_))));
+    }
 
     fn window(utilization: f64) -> Value {
         json!({ "utilization": utilization, "resets_at": "2026-11-02T00:00:00Z" })

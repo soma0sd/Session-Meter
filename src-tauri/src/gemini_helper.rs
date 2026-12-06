@@ -75,9 +75,19 @@ const SCRAPE_JS: &str = r#"(function(){
       return dt.toISOString();
     }catch(e){return "";}
   }
+  function isSignIn(url){
+    return url.origin==='https://accounts.google.com' &&
+      /^\/(?:AccountChooser|ServiceLogin|(?:v[0-9]+\/)?signin)(?:\/|$)/i.test(url.pathname);
+  }
+  var signedOut=0;
+  function stableSignIn(found){
+    signedOut=found && document.readyState==='complete' ? signedOut+1 : 0;
+    if(signedOut<4) return false;
+    post('SCRAPE:LOGIN');
+    return true;
+  }
   function scrape(){
-    // Redirected to the Google sign-in flow -> not signed in.
-    if(/accounts\.google\.com|\/ServiceLogin/.test(location.href)){ post('SCRAPE:LOGIN'); return true; }
+    if(location.origin!=='https://gemini.google.com') return stableSignIn(isSignIn(location));
     var text=document.body?document.body.innerText:"";
     var lines=text.split('\n').map(function(l){return l.trim();}).filter(Boolean);
     var res=[];
@@ -108,11 +118,10 @@ const SCRAPE_JS: &str = r#"(function(){
     // Signed-out landing page: no account button (SignOutOptions), but a sign-in link to the
     // account chooser. Guard on the absence of SignOutOptions so a still-loading SIGNED-IN /usage
     // page (which has the account button but not yet the numbers) is not misreported as signed out.
-    if(!document.querySelector('a[href*="SignOutOptions"]') &&
-       document.querySelector('a[href*="accounts.google.com"], a[href*="ServiceLogin"]')){
-      post('SCRAPE:LOGIN'); return true;
-    }
-    return false;
+    return stableSignIn(!document.querySelector('a[href*="SignOutOptions"]') &&
+      Array.from(document.querySelectorAll('a[href]')).some(function(a){
+        try { return isSignIn(new URL(a.href)); } catch(e) { return false; }
+      }));
   }
   var n=0;var iv=setInterval(function(){n++;if(scrape()){clearInterval(iv);}else if(n>30){post('SCRAPE:TIMEOUT');clearInterval(iv);}},500);
 })();"#;
@@ -165,10 +174,13 @@ pub fn run(mode: &str) {
             let _ = ipc_proxy.send_event(Msg::Ipc(req.into_body()));
         })
         .build(&window);
-    if let Err(e) = webview {
-        emit(&format!("ERROR webview {e}"));
-        return;
-    }
+    let mut webview = match webview {
+        Ok(webview) => Some(webview),
+        Err(error) => {
+            emit(&format!("ERROR webview {error}"));
+            return;
+        }
+    };
 
     // Deadline watchdog: a separate thread wakes the loop so a wedged page can't hang forever.
     let timeout_proxy = proxy.clone();
@@ -183,10 +195,12 @@ pub fn run(mode: &str) {
             Event::UserEvent(Msg::Ipc(body)) => {
                 if is_login {
                     if body == "LOGIN_OK" {
+                        drop(webview.take());
                         emit("LOGIN_OK");
                         *control_flow = ControlFlow::Exit;
                     }
                 } else if let Some(rest) = body.strip_prefix("SCRAPE:") {
+                    drop(webview.take());
                     emit(rest);
                     *control_flow = ControlFlow::Exit;
                 }

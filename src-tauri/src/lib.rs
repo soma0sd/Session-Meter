@@ -118,7 +118,7 @@ pub fn run() {
 
             // First-run onboarding: if there's no saved Claude session, also open Settings and
             // the claude.ai login window so the user can sign in.
-            if config::load_cookie(&handle, service::CLAUDE).is_none() {
+            if matches!(config::read_cookie(&handle, service::CLAUDE), Ok(None)) {
                 if let Some(win) = handle.get_webview_window("settings") {
                     let _ = win.show();
                     let _ = win.set_focus();

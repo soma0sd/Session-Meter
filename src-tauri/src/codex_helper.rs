@@ -49,12 +49,19 @@ const LOGIN_JS: &str = r#"(function(){
         headers:{"Accept":"application/json"},
         signal:controller.signal
       });
+      var reportedUrl=new URL(response.url);
+      if(reportedUrl.origin!=="https://chatgpt.com") return;
       var challenge=response.headers.get("cf-mitigated")==="challenge";
+      var html=(response.headers.get("content-type")||"").toLowerCase().startsWith("text/html");
       if(challenge||!response.ok){
         if(sessionOnly){
-          if(!challenge&&response.status===401) finish({type:"SESSION_SIGNED_OUT"});
+          if(!challenge&&!html&&response.status===401) finish({type:"SESSION_SIGNED_OUT"});
           else finish({type:"SESSION_ERROR"});
         }
+        return;
+      }
+      if(sessionOnly&&reportedUrl.pathname==="/auth/login"){
+        finish({type:"SESSION_SIGNED_OUT"});
         return;
       }
       var session=await response.json();
@@ -234,16 +241,15 @@ pub fn run(mode: &str) {
                         return;
                     };
                     match message.kind.as_str() {
-                        "SESSION_READY" => emit(&format!(
-                            "SESSION {}",
-                            serde_json::json!({"session":message.session})
-                        )),
+                        "SESSION_READY" => (),
                         "SESSION_SIGNED_OUT" => emit("SESSION {\"session\":{}}"),
                         "SESSION_ERROR" => emit("ERROR browser verification unavailable"),
                         _ => return,
                     }
-                    *control_flow = ControlFlow::Exit;
-                    return;
+                    if message.kind != "SESSION_READY" {
+                        *control_flow = ControlFlow::Exit;
+                        return;
+                    }
                 }
                 let Some(user_agent) = session_ready_user_agent(&body) else {
                     return;
@@ -254,7 +260,7 @@ pub fn run(mode: &str) {
                 cookie_capture_pending = true;
                 cookie_user_agent = user_agent;
                 if let Err(error) = begin_cookie_capture(&webview, proxy.clone()) {
-                    emit(&format!("ERROR cookies unavailable: {error}"));
+                    emit_cookie_capture_failure(is_login, &browser_session, &error);
                     *control_flow = ControlFlow::Exit;
                     return;
                 }
@@ -269,13 +275,13 @@ pub fn run(mode: &str) {
                     Ok(Some(cookie)) => {
                         emit_cookie(cookie, cookie_user_agent.take(), browser_session.take())
                     }
-                    Ok(None) => emit("ERROR cookies unavailable"),
-                    Err(error) => emit(&format!("ERROR cookies unavailable: {error}")),
+                    Ok(None) => emit_cookie_capture_failure(is_login, &browser_session, "empty"),
+                    Err(error) => emit_cookie_capture_failure(is_login, &browser_session, &error),
                 }
                 *control_flow = ControlFlow::Exit;
             }
             Event::UserEvent(Msg::CookieTimeout) if cookie_capture_pending => {
-                emit("ERROR cookie capture timed out");
+                emit_cookie_capture_failure(is_login, &browser_session, "timed out");
                 *control_flow = ControlFlow::Exit;
             }
             Event::UserEvent(Msg::Timeout) => {
@@ -396,6 +402,14 @@ fn emit(payload: &str) {
     let mut out = std::io::stdout();
     let _ = writeln!(out, "SM_RESULT {payload}");
     let _ = out.flush();
+}
+
+fn emit_cookie_capture_failure(is_login: bool, session: &Value, error: &str) {
+    if is_login {
+        emit(&format!("ERROR cookies unavailable: {error}"));
+    } else {
+        emit(&format!("SESSION {}", serde_json::json!({"session": session})));
+    }
 }
 
 fn emit_cookie(cookie: String, user_agent: Option<String>, session: Value) {
