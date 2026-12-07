@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를
 따르며, 버전은 [SemVer](https://semver.org/lang/ko/)를 따릅니다. 항목은 마이너 버전 단위로 묶습니다.
 
+## [2.2.1] - 2026-12-07
+
+### Fixed
+
+- Claude 로그인 창에서 "Google로 계속하기"를 누르면 Google 창이 열리지 않던 문제를 수정했습니다.
+
 ## [2.2.0] - 2026-12-07
 
 ### Added
