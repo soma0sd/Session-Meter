@@ -80,6 +80,8 @@ pub struct WidgetConfig {
     pub style: String,        // style catalog id, e.g. "focus-slim-detailed"
     pub display_mode: String, // remaining | used (the widget's number display mode)
     pub opacity: f64,
+    #[serde(deserialize_with = "deserialize_ui_scale")]
+    pub ui_scale: f64,
     pub always_on_top: bool,
     pub move_lock: bool,
     pub visible: bool, // desired widget visibility (a watchdog keeps the window in sync)
@@ -94,6 +96,7 @@ impl Default for WidgetConfig {
             style: "focus-slim-detailed".to_string(),
             display_mode: "remaining".to_string(),
             opacity: 0.9,
+            ui_scale: 1.0,
             always_on_top: true,
             move_lock: false,
             visible: true,
@@ -103,7 +106,7 @@ impl Default for WidgetConfig {
 }
 
 /// Widget docking: the docked services are drawn as cells of one shared window (see
-/// `dock.rs`). The group window has appearance/behavior settings of its own - `opacity`,
+/// `dock.rs`). The group window has appearance/behavior settings of its own - `opacity`, `ui_scale`,
 /// `always_on_top`, `move_lock` - because it is one window, not the per-service ones the
 /// members carry for their own windows. `anchor_x`/`anchor_y` (the group window's position)
 /// are NOT serialized here in practice - `load`/`save` overlay them from `window.json` (see
@@ -119,6 +122,8 @@ pub struct DockConfig {
     /// Service ids in placement order.
     pub order: Vec<String>,
     pub opacity: f64,
+    #[serde(deserialize_with = "deserialize_ui_scale")]
+    pub ui_scale: f64,
     pub always_on_top: bool,
     pub move_lock: bool,
     pub anchor_x: i32,
@@ -133,6 +138,7 @@ impl Default for DockConfig {
             columns: 2,
             order: Vec::new(),
             opacity: 0.9,
+            ui_scale: 1.0,
             always_on_top: true,
             move_lock: false,
             anchor_x: 0,
@@ -143,9 +149,21 @@ impl Default for DockConfig {
 
 pub fn normalize_dock_layout(layout: String) -> String {
     match layout.as_str() {
-        "grid" | "stack-mini" | "ring-row" => layout,
+        "grid" | "stack-mini" | "ring-row" | "spark-line" => layout,
         _ => DockConfig::default().layout,
     }
+}
+
+pub fn normalize_ui_scale(scale: f64) -> f64 {
+    if scale.is_finite() {
+        scale.clamp(0.8, 1.5)
+    } else {
+        1.0
+    }
+}
+
+fn deserialize_ui_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+    f64::deserialize(d).map(normalize_ui_scale)
 }
 
 fn deserialize_dock_layout<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
@@ -788,6 +806,19 @@ mod settings_tests {
     }
 
     #[test]
+    fn ui_scale_defaults_and_clamps_on_load() {
+        let s: Settings = serde_json::from_str(
+            r#"{"widgets":{"claude":{},"codex":{"ui_scale":0.5}},"dock":{"ui_scale":2}}"#,
+        ).unwrap();
+        assert_eq!(s.widget("claude").ui_scale, 1.0);
+        assert_eq!(s.widget("codex").ui_scale, 0.8);
+        assert_eq!(s.dock.ui_scale, 1.5);
+        assert_eq!(serde_json::from_str::<DockConfig>("{}").unwrap().ui_scale, 1.0);
+        assert_eq!(normalize_ui_scale(f64::NAN), 1.0);
+        assert_eq!(normalize_ui_scale(f64::INFINITY), 1.0);
+    }
+
+    #[test]
     fn existing_dock_defaults_to_grid() {
         let s = parse_and_migrate(r#"{"dock":{"enabled":true,"columns":3,"order":["codex"]}}"#);
         assert_eq!(s.dock.layout, "grid");
@@ -802,6 +833,7 @@ mod settings_tests {
             ("grid", "grid"),
             ("stack-mini", "stack-mini"),
             ("ring-row", "ring-row"),
+            ("spark-line", "spark-line"),
             ("unknown", "grid"),
         ] {
             let s = parse_and_migrate(&format!(

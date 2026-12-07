@@ -633,6 +633,7 @@ fn place_tray_menu(
     anchor: PhysicalPosition<i32>,
     height: u32,
     widget: Option<Rect>,
+    ui_scale: f64,
 ) {
     let Some(monitor) = win
         .monitor_from_point(f64::from(anchor.x), f64::from(anchor.y))
@@ -649,7 +650,7 @@ fn place_tray_menu(
     }
     let scale = monitor.scale_factor();
     let (menu_w, menu_h) = (
-        (TRAY_MENU_WIDTH * scale).ceil() as u32,
+        (((TRAY_MENU_WIDTH - 6.0) * ui_scale + 6.0) * scale).ceil() as u32,
         (f64::from(height) * scale).ceil() as u32,
     );
     let bounds = match widget {
@@ -680,7 +681,7 @@ pub fn show_menu_at(app: &AppHandle, x: f64, y: f64) {
             }
             menu.height
         };
-        place_tray_menu(&win, anchor, height, None);
+        place_tray_menu(&win, anchor, height, None, 1.0);
         let _ = win.show();
         let _ = win.set_focus();
         // A tray right-click leaves the shell as the foreground process, so Windows
@@ -702,10 +703,13 @@ pub fn fit_tray_menu(win: tauri::WebviewWindow, state: tauri::State<'_, AppState
             return;
         }
         menu.height = height;
-        (menu.anchor, menu.widget.as_ref().and_then(|widget| widget.bounds))
+        (menu.anchor, menu.widget.as_ref().map(|widget| (widget.label.clone(), widget.bounds)))
     };
     if let Some(anchor) = anchor.filter(|_| win.is_visible().unwrap_or(false)) {
-        place_tray_menu(&win, anchor, height, widget);
+        let (bounds, ui_scale) = widget.map_or((None, 1.0), |(label, bounds)| {
+            (bounds, widget_menu_scale(&state, &label))
+        });
+        place_tray_menu(&win, anchor, height, bounds, ui_scale);
     }
 }
 
@@ -771,17 +775,26 @@ fn show_widget_menu(app: &AppHandle) {
     let (Some(win), Some(state)) = (app.get_webview_window("menu"), app.try_state::<AppState>()) else {
         return;
     };
-    let (anchor, height, bounds) = {
+    let (anchor, height, bounds, label) = {
         let menu = state.tray_menu.lock().unwrap();
         let (Some(anchor), Some(widget)) = (menu.anchor, &menu.widget) else {
             return;
         };
-        (anchor, menu.height, widget.bounds)
+        (anchor, menu.height, widget.bounds, widget.label.clone())
     };
-    place_tray_menu(&win, anchor, height, bounds);
+    place_tray_menu(&win, anchor, height, bounds, widget_menu_scale(&state, &label));
     let _ = win.show();
     let _ = win.set_focus();
     force_foreground(&win);
+}
+
+fn widget_menu_scale(state: &AppState, label: &str) -> f64 {
+    let settings = state.settings.lock().unwrap();
+    if label == DOCK_LABEL {
+        settings.dock.ui_scale
+    } else {
+        service_from_widget_label(label).map_or(1.0, |service| settings.widget(&service).ui_scale)
+    }
 }
 
 /// Force a window to the foreground even when another process (the shell, on a tray

@@ -24,6 +24,7 @@
     installUpdate,
     openNewsWindow,
     type Settings,
+    type SettingsPatch,
     type ServiceStatus,
     type UpdateInfo,
     type UsageSnapshot,
@@ -44,6 +45,7 @@
       columns: 2,
       order: [],
       opacity: 0.9,
+      ui_scale: 1,
       always_on_top: true,
       move_lock: false,
       anchor_x: 0,
@@ -100,9 +102,7 @@
           status.antigravity_source = payload.antigravity_source;
         }),
       );
-      // Re-read settings + signed-in state whenever the window regains focus, so it starts from
-      // the latest saved values and a change here can't clobber one made in another window (e.g.
-      // the widget style window) that this window had not yet picked up.
+      // Show the latest settings and signed-in state whenever the window regains focus.
       unlisteners.push(
         await getCurrentWindow().onFocusChanged(({ payload: focused }) => {
           if (focused) {
@@ -121,9 +121,9 @@
 
   onDestroy(() => unlisteners.forEach((u) => u()));
 
-  async function save() {
+  async function save(patch: SettingsPatch) {
     try {
-      await setSettings($state.snapshot(s));
+      await setSettings(patch);
     } catch {
       /* preview */
     }
@@ -132,12 +132,12 @@
   async function onTheme(v: Theme) {
     s.theme = v;
     applyTheme(v);
-    await save();
+    await save({ theme: v });
   }
 
   async function onLanguage(v: Language) {
     s.language = v;
-    await save();
+    await save({ language: v });
     setLocale(v === "auto"
       ? await getEffectiveLocale().catch(() => matchLocale(navigator.language) ?? "en")
       : v);
@@ -164,8 +164,6 @@
     }
   }
 
-  // Re-read the persisted settings (on focus) so this window never saves a stale snapshot that
-  // would revert a change made elsewhere. Safe because every control here saves on change.
   async function refreshSettings() {
     try {
       s = await getSettings();
@@ -323,7 +321,7 @@
         value={String(s.refresh_interval_min)}
         onchange={(e) => {
           s.refresh_interval_min = Number(e.currentTarget.value);
-          save();
+          save({ refresh_interval_min: s.refresh_interval_min });
         }}>
         {#each intervals as n (n)}
           <option value={String(n)}>{$t("unit.minutes", { n })}</option>
@@ -356,7 +354,7 @@
         checked={s.notify.enabled}
         onchange={(e) => {
           s.notify.enabled = e.currentTarget.checked;
-          save();
+          save({ notify: $state.snapshot(s.notify) });
         }} />
     </div>
     <div class="row">
@@ -368,7 +366,7 @@
         disabled={!s.notify.enabled}
         onchange={(e) => {
           s.notify.on_reset = e.currentTarget.checked;
-          save();
+          save({ notify: $state.snapshot(s.notify) });
         }} />
     </div>
     <div class="row">
@@ -379,7 +377,7 @@
         value={String(s.notify.session_threshold)}
         onchange={(e) => {
           s.notify.session_threshold = Number(e.currentTarget.value);
-          save();
+          save({ notify: $state.snapshot(s.notify) });
         }}>
         {#each thresholds as n (n)}
           <option value={String(n)}>{n}%</option>
@@ -394,7 +392,7 @@
         value={String(s.notify.weekly_threshold)}
         onchange={(e) => {
           s.notify.weekly_threshold = Number(e.currentTarget.value);
-          save();
+          save({ notify: $state.snapshot(s.notify) });
         }}>
         {#each thresholds as n (n)}
           <option value={String(n)}>{n}%</option>
@@ -442,7 +440,7 @@
           checked={s.github_auto_install_updates}
           onchange={(event) => {
             s.github_auto_install_updates = event.currentTarget.checked;
-            void save();
+            void save({ github_auto_install_updates: s.github_auto_install_updates });
           }}
         />
       </div>

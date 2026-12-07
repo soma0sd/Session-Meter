@@ -14,11 +14,13 @@
     snapshot,
     now,
     displayMode,
+    thumbnail = false,
   }: {
     styleId: string;
     snapshot: UsageSnapshot;
     now: number;
     displayMode: DisplayMode;
+    thumbnail?: boolean;
   } = $props();
 
   const compact = $derived(catalogEntry(styleId).variant === "compact");
@@ -31,7 +33,7 @@
   ];
 </script>
 
-<div class="pair" class:compact class:iconOnly>
+<div class="pair" class:compact class:iconOnly class:thumbnail>
   {#each groups as g (g.id)}
     <div class="grp" title={iconOnly ? $t(g.name) : undefined}>
       <div class="ghead">
@@ -67,6 +69,16 @@
   .pair.iconOnly {
     align-items: center;
     gap: 14px;
+  }
+  .pair.thumbnail {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .pair.thumbnail.compact {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
   }
   .pair.iconOnly .grp {
     flex-direction: row;

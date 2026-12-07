@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.2.0] - 2026-12-07
+
+### Added
+
+- Resize individual widgets and the docked window from 80% to 150%. Text, charts, buttons, menus, and notices scale together.
+- Choose sparklines from the Placement tab or the docked widget's context menu. Each service shows its usage trend, current percentages, and reset times. Antigravity shows one entry per model group.
+
+### Fixed
+
+- Style cards now have consistent sizing and alignment. The gallery keeps two columns as widget size changes and shows the live widget shape just below the size slider.
+
 ## [2.1.0] - 2026-12-06
 
 ### Added

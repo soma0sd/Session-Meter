@@ -38,7 +38,7 @@
       {/if}
     </svg>
     <div class="center">
-      <span class="cpct" class:small={variant === "compact"}>{pShown}%</span>
+      <span class="cpct" class:small={variant === "compact"} class:full={pShown === 100}>{pShown}%</span>
     </div>
   </div>
 
@@ -109,13 +109,19 @@
       0 0 3px rgb(var(--panel));
   }
   .cpct {
-    font-size: 0.95rem;
+    font-size: 0.86rem;
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
   .cpct.small {
-    font-size: 0.72rem;
+    font-size: 0.55rem;
+  }
+  .cpct.full {
+    font-size: 0.66rem;
+  }
+  .cpct.small.full {
+    font-size: 0.42rem;
   }
   .side {
     display: flex;

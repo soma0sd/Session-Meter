@@ -32,11 +32,9 @@
   import { toUnits } from "../lib/widgetStyles/layouts/pairs";
   import StackMini from "../lib/widgetStyles/layouts/StackMini.svelte";
   import RingRow from "../lib/widgetStyles/layouts/RingRow.svelte";
+  import SparkLineDock from "../lib/widgetStyles/layouts/SparkLineDock.svelte";
   import { DEFAULT_STYLE, catalogEntry, colorsFor, iconFor, isIconLine } from "../lib/widgetStyles/types";
 
-  // The window is sized to the panel content; this caps how wide a long label can push one
-  // service's cell. The docked window allows this much per column.
-  const MAX_CELL_W = 360;
   // Below this content width, the tool icons are collapsed into a kebab dropdown so they
   // don't force the widget wider than its content.
   const ICON_ROW_MIN = 208;
@@ -45,6 +43,16 @@
   const MENU_GAP = 4;
   // Label of the docked group window (`windows::DOCK_LABEL` on the Rust side).
   const DOCK_LABEL = "widget-dock";
+
+  let { preview }: {
+    preview?: {
+      settings: Settings;
+      service: string;
+      members?: string[];
+      snapshots: Record<string, UsageSnapshot | null>;
+      now: number;
+    };
+  } = $props();
 
   const SERVICE_NAMES: Record<string, string> = {
     claude: "Claude",
@@ -75,11 +83,11 @@
     }
   })();
   // Group mode hosts every docked service (see dock.rs).
-  const isGroup = params.get("mode") === "dock" || windowLabel === DOCK_LABEL;
-  const myService = isGroup ? "" : (params.get("service") ?? serviceFromLabel(windowLabel));
-  const serviceName = SERVICE_NAMES[myService] ?? myService;
-  const serviceIcon = iconFor(myService);
-  const serviceColors = isGroup ? null : colorsFor(myService);
+  const isGroup = $derived(preview ? preview.members !== undefined : params.get("mode") === "dock" || windowLabel === DOCK_LABEL);
+  const myService = $derived(isGroup ? "" : preview?.service ?? params.get("service") ?? serviceFromLabel(windowLabel));
+  const serviceName = $derived(SERVICE_NAMES[myService] ?? myService);
+  const serviceIcon = $derived(iconFor(myService));
+  const serviceColors = $derived(isGroup ? null : colorsFor(myService));
 
   const KEBAB = `<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="8" cy="3.4" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.6" r="1.35"/></svg>`;
   const PIN = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6M9.2 2.5v4.7l2.3 2.8H4.5L6.8 7.2V2.5M8 10v3.5"/></svg>`;
@@ -90,13 +98,16 @@
   const UPDATE = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.4v7.4M5.2 7l2.8 2.9L10.8 7M3.4 13.2h9.2"/></svg>`;
   const PALETTE = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8a6.2 6.2 0 1 0 0 12.4c1 0 1.5-.8 1.5-1.5 0-.9-.8-1.3-.8-2 0-.6.5-1 1.1-1h1.3A2.8 2.8 0 0 0 14.2 7 6.3 6.3 0 0 0 8 1.8Z"/><circle cx="5.4" cy="6.2" r=".9" fill="currentColor" stroke="none"/><circle cx="8" cy="4.9" r=".9" fill="currentColor" stroke="none"/><circle cx="10.6" cy="6.2" r=".9" fill="currentColor" stroke="none"/></svg>`;
 
-  let settings = $state<Settings | null>(null);
+  let liveSettings = $state<Settings | null>(null);
+  const settings = $derived(preview?.settings ?? liveSettings);
   // Latest snapshot per service. A single-service window only ever fills its own entry; the
   // docked window keeps one per member.
-  let snaps = $state<Record<string, UsageSnapshot | null>>({});
+  let liveSnaps = $state<Record<string, UsageSnapshot | null>>({});
+  const snaps = $derived(preview?.snapshots ?? liveSnaps);
   // Docked window only: the services it shows, in placement order (Rust decides - see
   // `dock::sync` - so the window and the OS-level show/hide always agree).
-  let members = $state<string[]>([]);
+  let liveMembers = $state<string[]>([]);
+  const members = $derived(preview?.members ?? liveMembers);
   const cells = $derived(isGroup ? members : [myService]);
   const layout = $derived(isGroup ? settings?.dock.layout ?? "grid" : "grid");
   const layoutCells = $derived(members.map((service) => ({ service, snap: snaps[service] ?? null })));
@@ -107,7 +118,6 @@
   const columns = $derived(
     isGroup ? Math.max(1, Math.min(settings?.dock.columns ?? 1, Math.max(1, units.length))) : 1,
   );
-  const maxW = $derived(MAX_CELL_W * columns);
   // Only ServiceCell layouts use per-service icon-only styles.
   const ultra = $derived(
     layout === "grid" &&
@@ -140,7 +150,10 @@
         ? settings.dock.opacity
         : widgetConfig(settings, myService).opacity,
   );
-  let now = $state(Date.now());
+  // An embedded preview scales the whole sample so it can also fit its allotted width.
+  const uiScale = $derived(preview ? 1 : (isGroup ? settings?.dock.ui_scale : cellConfig(myService).ui_scale) ?? 1);
+  let liveNow = $state(Date.now());
+  const now = $derived(preview?.now ?? liveNow);
   let updateInfo = $state<UpdateInfo | null>(null);
   let updating = $state(false);
   let menuOpen = $state(false);
@@ -174,13 +187,9 @@
   }
 
   function applySettings(s: Settings) {
-    settings = s;
+    liveSettings = s;
     applyTheme(s.theme as Theme);
   }
-
-  $effect(() => {
-    document.documentElement.style.setProperty("--panel-alpha", String(opacity));
-  });
 
   // The static "widget" (Claude) window is created by Tauri's builder before `setup()` runs,
   // so its webview can start executing JS before Rust has finished loading settings and
@@ -212,7 +221,7 @@
       loadingSnaps.add(svc);
       try {
         const s = await retryInvoke(() => getUsage(svc));
-        if (s !== undefined && !(svc in snaps)) snaps = { ...snaps, [svc]: s };
+        if (s !== undefined && !(svc in liveSnaps)) liveSnaps = { ...liveSnaps, [svc]: s };
       } finally {
         loadingSnaps.delete(svc);
       }
@@ -221,17 +230,31 @@
 
   async function fitWindow() {
     if (!panelEl) return;
-    if (contentEl) contentWidth = Math.ceil(contentEl.getBoundingClientRect().width);
+    // The threshold is in unzoomed CSS pixels. Both the content and tools scale together.
+    if (showHeader && contentEl) {
+      let width = preview ? contentEl.offsetWidth : Math.ceil(contentEl.getBoundingClientRect().width / uiScale);
+      if (!preview && uiScale !== 1 && Math.abs(width - ICON_ROW_MIN) <= 2) {
+        // Fractional font and border rounding can move the width across the threshold.
+        const zoom = panelEl.style.zoom;
+        panelEl.style.zoom = "1";
+        width = Math.ceil(contentEl.getBoundingClientRect().width);
+        panelEl.style.zoom = zoom;
+      }
+      contentWidth = width;
+    }
+    if (preview) return;
     const rect = panelEl.getBoundingClientRect();
     const panelW = Math.ceil(rect.width);
     const panelH = Math.ceil(rect.height);
     if (panelW <= 0 || panelH <= 0) return;
 
     const popover = menuOpen ? menuEl : undefined;
+    // DOM rectangles already include uiScale. Only the monitor and position use physical pixels.
     const scale = window.devicePixelRatio || 1;
     try {
       const win = getCurrentWindow();
-      let extra = 0;
+      let inset = 0;
+      let height = panelH;
       if (popover) {
         const position = await win.outerPosition();
         const panelY = position.y + nativeTopInsetPx;
@@ -241,22 +264,34 @@
         menuMaxHeight = undefined;
         if (monitor) {
           const area = monitor.workArea;
-          const above = (panelY - area.position.y) / scale - MENU_GAP;
-          const below = (area.position.y + area.size.height - panelY) / scale - panelH - MENU_GAP;
-          const desired = popover.scrollHeight + popover.offsetHeight - popover.clientHeight;
+          const border = getComputedStyle(panelEl);
+          // Absolute offsets start at the padding edge. Account for the snapped border widths.
+          const gapAbove = (MENU_GAP + 1 - parseFloat(border.borderTopWidth)) * uiScale;
+          const gapBelow = (MENU_GAP + 1 - parseFloat(border.borderBottomWidth)) * uiScale;
+          const above = Math.floor((panelY - area.position.y) / scale) - gapAbove;
+          const below = Math.floor((area.position.y + area.size.height - panelY) / scale) - rect.height - gapBelow;
+          const desired = Math.max(
+            popover.getBoundingClientRect().height,
+            (popover.scrollHeight + popover.offsetHeight - popover.clientHeight) * uiScale,
+          );
           if (desired > below && above > below) menuSide = "up";
           const available = menuSide === "up" ? above : below;
           if (desired > available) {
             if (available < 60) menuSide = "inside";
-            else menuMaxHeight = Math.floor(available);
+            else menuMaxHeight = Math.floor(available / uiScale);
           }
         }
         await tick();
         if (!menuOpen || menuEl !== popover) return;
-        // The inner fallback scrolls inside the widget when neither side has room.
-        if (menuSide !== "inside") extra = MENU_GAP + Math.ceil(popover.getBoundingClientRect().height);
+        // Measure the actual edges after layout, including the scaled gap and rounded borders.
+        const menuRect = popover.getBoundingClientRect();
+        if (menuSide === "up") {
+          inset = Math.ceil(rect.top - menuRect.top);
+          height += inset;
+        } else if (menuSide === "down") {
+          height = Math.ceil(menuRect.bottom - rect.top);
+        }
       }
-      const inset = popover && menuSide === "up" ? extra : 0;
       const nextInset = Math.round(inset * scale);
       if (nextInset !== nativeTopInsetPx) {
         // Shrink before restoring the origin, so the bounds watchdog sees the panel
@@ -270,7 +305,6 @@
         nativeTopInsetPx = nextInset;
       }
       menuTopInset = inset;
-      const height = panelH + extra;
       if (!lastSize || lastSize[0] !== panelW || lastSize[1] !== height || lastSize[2] !== scale) {
         await win.setSize(new LogicalSize(panelW, height));
         lastSize = [panelW, height, scale];
@@ -312,6 +346,7 @@
     columns;
     layout;
     showHeader;
+    uiScale;
     requestFit();
   });
 
@@ -324,24 +359,26 @@
   });
 
   onMount(async () => {
-    void initWindow().then(async (initial) => {
-      const current = initial ?? await retryInvoke(() => getSettings());
-      if (current && !settings) applySettings(current);
-    });
     if ("ResizeObserver" in window) {
       ro = new ResizeObserver(requestFit);
-      if (panelEl) ro.observe(panelEl);
+      if (panelEl) ro.observe(panelEl, { box: "border-box" });
       if (contentEl) ro.observe(contentEl);
     }
+    document.fonts.addEventListener("loadingdone", requestFit);
     requestFit();
-    timer = window.setInterval(() => (now = Date.now()), 1000);
+    if (preview) return;
+    void initWindow().then(async (initial) => {
+      const current = initial ?? await retryInvoke(() => getSettings());
+      if (current && !liveSettings) applySettings(current);
+    });
+    timer = window.setInterval(() => (liveNow = Date.now()), 1000);
     if (!isGroup) void loadSnaps([myService]);
     let membersChanged = false;
     try {
       unlisteners.push(
         await listen<UsageSnapshot>("usage://updated", (e) => {
           if (isGroup || e.payload.service_id === myService) {
-            snaps = { ...snaps, [e.payload.service_id]: e.payload };
+            liveSnaps = { ...liveSnaps, [e.payload.service_id]: e.payload };
           }
         }),
       );
@@ -355,7 +392,7 @@
         unlisteners.push(
           await listen<string[]>("dock://members", (e) => {
             membersChanged = true;
-            members = e.payload;
+            liveMembers = e.payload;
             void loadSnaps(e.payload);
           }),
         );
@@ -373,7 +410,7 @@
     if (isGroup) {
       const initialMembers = await retryInvoke(() => getDockMembers());
       if (initialMembers && !membersChanged) {
-        members = initialMembers;
+        liveMembers = initialMembers;
         void loadSnaps(initialMembers);
       }
     }
@@ -383,6 +420,7 @@
     if (timer) clearInterval(timer);
     fitPending = false;
     ro?.disconnect();
+    document.fonts.removeEventListener("loadingdone", requestFit);
     unlisteners.forEach((u) => u());
   });
 
@@ -441,6 +479,7 @@
   }
 
   function openContextMenu(event: MouseEvent) {
+    if (preview) return;
     event.preventDefault();
     menuOpen = false;
     void openWidgetMenu(true).catch(() => {});
@@ -494,14 +533,15 @@
 }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="widget-surface" style:padding-top={menuTopInset ? `${menuTopInset}px` : undefined}>
+<div class="widget-surface" inert={!!preview} style:padding-top={menuTopInset ? `${menuTopInset}px` : undefined}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="panel"
     class:group={isGroup}
     class:ultra={ultra && !showHeader}
     bind:this={panelEl}
-    style:max-width={layout === "grid" && !ultra ? `${maxW}px` : undefined}
+    style:zoom={uiScale}
+    style:--panel-alpha={opacity}
     style:--m1={serviceColors?.m1}
     style:--m2={serviceColors?.m2}
     onpointerdown={startDrag}>
@@ -553,6 +593,7 @@
 
     {#if showInlineMenu && menuOpen}
       <div class="menu" class:up={menuSide === "up"} class:inside={menuSide === "inside"} bind:this={menuEl}
+        style:--menu-gap={`${MENU_GAP}px`}
         style:max-height={menuMaxHeight === undefined ? undefined : `${menuMaxHeight}px`}
         style:visibility={menuReady ? undefined : "hidden"}>
         {#if updateInfo?.available}
@@ -586,6 +627,8 @@
         <StackMini cells={layoutCells} {now} {displayMode} {columns} />
       {:else if layout === "ring-row"}
         <RingRow cells={layoutCells} {now} {displayMode} {columns} />
+      {:else if layout === "spark-line"}
+        <SparkLineDock {units} snapshots={snaps} {now} {displayMode} {columns} />
       {:else}
         {#each isGroup ? units : singleUnits as u, i (u.id)}
           {@const svc = u.service}
@@ -724,9 +767,9 @@
     /* Stay within the panel width so opening the menu cannot push the window sideways. */
     position: absolute;
     z-index: 10;
-    top: calc(100% + 5px); /* 4px gap past the 1px panel border. */
-    left: -1px;
-    right: -1px;
+    top: calc(100% + var(--menu-gap) + 1px);
+    left: 0;
+    right: 0;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -739,7 +782,7 @@
   }
   .menu.up {
     top: auto;
-    bottom: calc(100% + 5px);
+    bottom: calc(100% + var(--menu-gap) + 1px);
     box-shadow: 0 -8px 22px rgb(0 0 0 / 0.22);
   }
   .menu.inside {
@@ -788,7 +831,6 @@
        Keep it. */
     align-self: flex-start;
     width: max-content;
-    max-width: 100%;
   }
   .content.grid {
     display: grid;

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t } from "../i18n";
   import type { UsageSnapshot } from "../ipc";
-  import { getHistory } from "../ipc";
   import { catalogEntry, type DisplayMode } from "./types";
   import FocusSlim from "./FocusSlim.svelte";
   import DualSemiArc from "./DualSemiArc.svelte";
@@ -94,47 +93,14 @@
   const secondaryLabel = $derived(windowLabel(secondaryKey, "seven_day"));
   const hasSecondary = $derived(secondary !== null);
 
-  // Trend line (SparkLine only): the primary window's recent history, in the displayed unit.
-  // A picked bucket pair (Antigravity groups) has no per-bucket history, so it stays flat.
-  let history = $state<number[]>([]);
-  const wantsHistory = $derived(entry.concept === "sparkLine" && primaryKeyOverride === null);
-  const weeklyPrimary = $derived(/weekly|seven_day/.test(snapshot.primary_key ?? ""));
-  $effect(() => {
-    snapshot.fetched_at;
-    if (!wantsHistory) {
-      history = [];
-      return;
-    }
-    const spanMs = weeklyPrimary ? 7 * 86_400_000 : 5 * 3_600_000;
-    const range = weeklyPrimary ? "7d" : "24h";
-    let cancelled = false;
-    void getHistory(range, snapshot.service_id)
-      .then((pts) => {
-        if (cancelled) return;
-        const cutoff = Date.now() - spanMs;
-        history = pts.flatMap((p) =>
-          Date.parse(p.at) >= cutoff && p.five_hour !== null
-            ? [displayMode === "remaining" ? p.five_hour : 100 - p.five_hour]
-            : [],
-        );
-      })
-      .catch(() => {
-        if (!cancelled) history = [];
-      });
-    return () => {
-      cancelled = true;
-    };
+  const readout = $derived({
+    variant: entry.variant, displayMode, primaryPct, secondaryPct, hasSecondary,
+    primaryResetMs, secondaryResetMs, primaryLabel, secondaryLabel,
   });
 </script>
 
-<Comp
-  variant={entry.variant}
-  {displayMode}
-  {primaryPct}
-  {secondaryPct}
-  {hasSecondary}
-  {primaryResetMs}
-  {secondaryResetMs}
-  {primaryLabel}
-  {secondaryLabel}
-  {history} />
+{#if entry.concept === "sparkLine"}
+  <SparkLine {...readout} historySource={groupPicked ? undefined : snapshot} />
+{:else}
+  <Comp {...readout} />
+{/if}

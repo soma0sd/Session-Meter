@@ -112,10 +112,6 @@
   .cell {
     display: flex;
     flex-direction: column;
-    /* A grid cell may be narrower than its content once the docked window hits its maximum
-       width; clip rather than overflow into the neighbour. */
-    min-width: 0;
-    overflow: hidden;
   }
   .cell.titled {
     padding: 4px 7px 5px;

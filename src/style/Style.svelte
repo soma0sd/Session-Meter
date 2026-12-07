@@ -6,6 +6,7 @@
   import { initWindow } from "../lib/appinit";
   import { applyTheme, type Theme } from "../lib/theme";
   import TitleBar from "../lib/TitleBar.svelte";
+  import Widget from "../widget/Widget.svelte";
   import WidgetStyle from "../lib/widgetStyles/WidgetStyle.svelte";
   import AntigravityPair from "../lib/widgetStyles/AntigravityPair.svelte";
   import { catalog, colorsFor, iconFor, normalizeStyleId } from "../lib/widgetStyles/types";
@@ -17,22 +18,22 @@
     setWidgetVisible,
     setDockConfig,
     widgetConfig,
+    DOCK_LAYOUTS,
     type Settings,
     type UsageSnapshot,
     type ServiceStatus,
-    type WidgetConfig,
+    type WidgetConfigPatch,
     type DockConfigPatch,
-    type DockLayout,
   } from "../lib/ipc";
 
   const LAYOUT_TAB = "__layout__";
-  const DOCK_LAYOUTS: DockLayout[] = ["grid", "stack-mini", "ring-row"];
 
   let s = $state<Settings | null>(null);
   let services = $state<ServiceStatus[]>([]);
   let snaps = $state<Record<string, UsageSnapshot | null>>({});
   let now = $state(Date.now());
   let activeService = $state("claude");
+  let scrollArea = $state<HTMLElement>();
   let timer: number | undefined;
   let unlisteners: Array<() => void> = [];
 
@@ -69,6 +70,68 @@
     return snap && snap.status === "ok" ? snap : placeholder(service);
   }
 
+  function selectTab(service: string) {
+    activeService = service;
+    scrollArea?.scrollTo(0, 0);
+  }
+
+  function fitPreview(sample: HTMLElement, options: { scale: number; reserve?: boolean } = { scale: 1 }) {
+    const slot = sample.parentElement!;
+    let slotWidth = 0;
+    let sampleWidth = 0;
+    let sampleHeight = 0;
+    function fitBounds(zoom: number, maxHeight = Infinity) {
+      sample.style.zoom = String(zoom);
+      // Remeasure after each adjustment because border and glyph sizes are rounded at each zoom.
+      for (let attempt = 0; attempt < 3 && slotWidth > 1; attempt++) {
+        const rect = sample.getBoundingClientRect();
+        if (rect.width <= slotWidth && rect.height <= maxHeight) break;
+        zoom *= Math.min((slotWidth - 1) / rect.width, (maxHeight - 1) / rect.height);
+        sample.style.zoom = String(zoom);
+      }
+      return zoom;
+    }
+
+    function fit() {
+      slotWidth = slot.clientWidth;
+      if (options.reserve) {
+        // Keep room for the largest preview and apply the same fit factor at every size.
+        const maxHeight = parseFloat(getComputedStyle(slot).maxHeight);
+        const maxZoom = fitBounds(1.5, maxHeight);
+        slot.style.minHeight = `${Math.ceil(sample.getBoundingClientRect().height)}px`;
+        fitBounds(maxZoom * options.scale / 1.5, maxHeight);
+      } else {
+        fitBounds(options.scale);
+      }
+      const rect = sample.getBoundingClientRect();
+      sampleWidth = rect.width;
+      sampleHeight = rect.height;
+    }
+
+    const observer = new ResizeObserver(() => {
+      const rect = sample.getBoundingClientRect();
+      if (slot.clientWidth !== slotWidth || rect.width !== sampleWidth || rect.height !== sampleHeight) fit();
+    });
+    observer.observe(slot);
+    observer.observe(sample);
+    if (options.reserve) window.addEventListener("resize", fit);
+    fit();
+    void document.fonts.ready.then(() => { if (sample.isConnected) fit(); });
+    return {
+      update(next: typeof options) {
+        options = next;
+        fit();
+      },
+      destroy() {
+        observer.disconnect();
+        if (options.reserve) {
+          window.removeEventListener("resize", fit);
+          slot.style.minHeight = "";
+        }
+      },
+    };
+  }
+
   // Re-read the service list + each service's usage (called on mount, on login/logout, and
   // when the window regains focus, so a service signed in elsewhere shows up here).
   async function refreshServices() {
@@ -82,7 +145,7 @@
     // "the active service went away" - otherwise every focus-triggered refresh (see
     // onFocusChanged below) would bounce the user back to the first service tab.
     if (li.length && activeService !== LAYOUT_TAB && !li.some((x) => x.id === activeService)) {
-      activeService = li[0].id;
+      selectTab(li[0].id);
     }
     await Promise.all(li.map(async (svc) => {
       const previous = snaps[svc.id];
@@ -95,8 +158,7 @@
     }));
   }
 
-  // Re-read persisted settings on focus so a change here never saves a stale snapshot that would
-  // revert a change made in another window. Safe: every control saves on change.
+  // Show the latest saved settings when the window regains focus.
   async function refreshSettings() {
     try {
       s = await getSettings();
@@ -138,20 +200,14 @@
     unlisteners.forEach((u) => u());
   });
 
-  async function save() {
+  async function updateWidget(service: string, patch: WidgetConfigPatch) {
     if (!s) return;
+    s.widgets = { ...s.widgets, [service]: { ...widgetConfig(s, service), ...patch } };
     try {
-      await setSettings($state.snapshot(s));
+      await setSettings({ widgets: { [service]: patch } });
     } catch {
       /* preview */
     }
-  }
-
-  function updateWidget(service: string, patch: Partial<WidgetConfig>) {
-    if (!s) return;
-    const cur = widgetConfig(s, service);
-    s.widgets = { ...s.widgets, [service]: { ...cur, ...patch } };
-    void save();
   }
 
   // Visibility has a live-window side-effect, so it goes through its own command (not the plain
@@ -167,6 +223,13 @@
     const saved = s?.dock.order ?? [];
     return [...saved, ...loggedIn.map((x) => x.id).filter((id) => !saved.includes(id))];
   });
+  const previewMembers = $derived.by(() => {
+    const settings = s;
+    return settings ? dockOrder.filter((id) =>
+      loggedIn.some((service) => service.id === id) && widgetConfig(settings, id).visible,
+    ) : [];
+  });
+  const previewSnapshots = $derived(Object.fromEntries(loggedIn.map(({ id }) => [id, previewSnap(id)])));
 
   function saveDock(patch: DockConfigPatch) {
     if (!s) return;
@@ -236,29 +299,27 @@
 
 <div class="win">
   <TitleBar title={$t("widgetStyle.title")} />
-  <main>
-    {#if s === null}
-      <div class="empty">{$t("common.loading")}</div>
-    {:else if loggedIn.length === 0}
-      <div class="empty">{$t("widgetStyle.noServices")}</div>
-    {:else}
-      <div class="tabs" role="tablist">
-        {#each loggedIn as svc (svc.id)}
-          <button
-            class="tab"
-            class:active={activeService === svc.id}
-            role="tab"
-            aria-selected={activeService === svc.id}
-            onclick={() => (activeService = svc.id)}>{svc.name}</button>
-        {/each}
+  {#if s === null || loggedIn.length === 0}
+    <main><div class="empty">{$t(s === null ? "common.loading" : "widgetStyle.noServices")}</div></main>
+  {:else}
+    <div class="tabs" role="tablist">
+      {#each loggedIn as svc (svc.id)}
         <button
           class="tab"
-          class:active={activeService === LAYOUT_TAB}
+          class:active={activeService === svc.id}
           role="tab"
-          aria-selected={activeService === LAYOUT_TAB}
-          onclick={() => (activeService = LAYOUT_TAB)}>{$t("dock.tabTitle")}</button>
-      </div>
+          aria-selected={activeService === svc.id}
+          onclick={() => selectTab(svc.id)}>{svc.name}</button>
+      {/each}
+      <button
+        class="tab"
+        class:active={activeService === LAYOUT_TAB}
+        role="tab"
+        aria-selected={activeService === LAYOUT_TAB}
+        onclick={() => selectTab(LAYOUT_TAB)}>{$t("dock.tabTitle")}</button>
+    </div>
 
+    <main bind:this={scrollArea}>
       {#if activeService === LAYOUT_TAB}
         {@const dock = s.dock}
         {@const layout = dock.layout ?? "grid"}
@@ -285,6 +346,18 @@
               </label>
             {/each}
           </fieldset>
+
+          {@render uiScaleControl(dock.ui_scale, !dock.enabled, (ui_scale) => saveDock({ ui_scale }))}
+
+          {#if dock.enabled && previewMembers.length}
+            <div class="previewWrap">
+              <div class="previewSlot">
+                <div class="sample" use:fitPreview={{ scale: dock.ui_scale, reserve: true }}>
+                  <Widget preview={{ settings: s, service: "", members: previewMembers, snapshots: previewSnapshots, now }} />
+                </div>
+              </div>
+            </div>
+          {/if}
 
           <p class="hint">{$t("dock.layout.contextMenuHint")}</p>
 
@@ -345,18 +418,7 @@
             {/each}
           </div>
 
-          <div class="field">
-            <span class="flabel">{$t("widgetStyle.opacity")}</span>
-            <input
-              type="range"
-              min="0.3"
-              max="1"
-              step="0.05"
-              disabled={!dock.enabled}
-              value={dock.opacity}
-              oninput={(e) => saveDock({ opacity: Number((e.target as HTMLInputElement).value) })} />
-            <span class="fval">{Math.round(dock.opacity * 100)}%</span>
-          </div>
+          {@render rangeField($t("widgetStyle.opacity"), 0.3, dock.opacity, !dock.enabled, (opacity) => saveDock({ opacity }))}
 
           <label class="check">
             <input
@@ -374,18 +436,21 @@
       {#each loggedIn.filter((x) => x.id === activeService) as svc (svc.id)}
         {@const wc = widgetConfig(s, svc.id)}
         {@const docked = isDockedMember(svc.id)}
+        {@const uiScale = docked ? s.dock.ui_scale : wc.ui_scale}
         <section class="svc">
+          {@render uiScaleControl(uiScale, docked, (ui_scale) => updateWidget(svc.id, { ui_scale }))}
+
           <div class="previewWrap">
-            <div class="previewPanel">
-              {#if svc.id === "antigravity_ide"}
-                <AntigravityPair styleId={wc.style} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
-              {:else}
-                <WidgetStyle styleId={wc.style} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
-              {/if}
+            <div class="previewSlot" class:tall={svc.id === "antigravity_ide"}>
+              {#key wc.style}
+                <div class="sample" use:fitPreview={{ scale: uiScale, reserve: true }}>
+                  <Widget preview={{ settings: s, service: svc.id, snapshots: previewSnapshots, now }} />
+                </div>
+              {/key}
             </div>
           </div>
 
-          <div class="field">
+          <div class="field displayMode">
             <span class="flabel">{$t("widgetStyle.displayMode")}</span>
             <div class="toggle">
               <button
@@ -405,6 +470,8 @@
             </div>
           </div>
 
+          {@render rangeField($t("widgetStyle.opacity"), 0.3, wc.opacity, docked, (opacity) => updateWidget(svc.id, { opacity }))}
+
           <div class="field col">
             <span class="flabel">{$t("widgetStyle.pickStyle")}</span>
             <div class="grid">
@@ -413,31 +480,21 @@
                   type="button"
                   class="card"
                   class:selected={normalizeStyleId(wc.style) === entry.id}
+                  aria-pressed={normalizeStyleId(wc.style) === entry.id}
                   onclick={() => updateWidget(svc.id, { style: entry.id })}>
                   <div class="thumb">
-                    {#if svc.id === "antigravity_ide"}
-                      <AntigravityPair styleId={entry.id} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
-                    {:else}
-                      <WidgetStyle styleId={entry.id} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
-                    {/if}
+                    <div class="sample" use:fitPreview>
+                      {#if svc.id === "antigravity_ide"}
+                        <AntigravityPair styleId={entry.id} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} thumbnail />
+                      {:else}
+                        <WidgetStyle styleId={entry.id} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
+                      {/if}
+                    </div>
                   </div>
                   <span class="cardlabel">{$t(entry.labelKey)}</span>
                 </button>
               {/each}
             </div>
-          </div>
-
-          <div class="field">
-            <span class="flabel">{$t("widgetStyle.opacity")}</span>
-            <input
-              type="range"
-              min="0.3"
-              max="1"
-              step="0.05"
-              disabled={docked}
-              value={wc.opacity}
-              oninput={(e) => updateWidget(svc.id, { opacity: Number((e.target as HTMLInputElement).value) })} />
-            <span class="fval">{Math.round(wc.opacity * 100)}%</span>
           </div>
 
           <label class="check">
@@ -460,9 +517,30 @@
           <p class="hint">{docked ? $t("dock.memberNote") : $t("widget.taskbarHint")}</p>
         </section>
       {/each}
-    {/if}
-  </main>
+    </main>
+  {/if}
 </div>
+
+{#snippet uiScaleControl(value: number, disabled: boolean, change: (value: number) => void)}
+  {@render rangeField($t("widgetStyle.uiScale"), 0.8, value, disabled, change, 1.5)}
+{/snippet}
+
+{#snippet rangeField(label: string, min: number, value: number, disabled: boolean, change: (value: number) => void, max = 1)}
+  {@const percent = `${Math.round(value * 100)}%`}
+  <label class="field range">
+    <span class="flabel">{label}</span>
+    <input
+      type="range"
+      {min}
+      {max}
+      step="0.05"
+      {disabled}
+      {value}
+      aria-valuetext={percent}
+      oninput={(e) => change(e.currentTarget.valueAsNumber)} />
+    <span class="fval" aria-hidden="true">{percent}</span>
+  </label>
+{/snippet}
 
 <style>
   .win {
@@ -473,12 +551,13 @@
     color: rgb(var(--fg));
   }
   main {
-    flex: 1;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
-    padding: 14px 16px 20px;
+    scrollbar-gutter: stable;
+    padding: 12px 14px 18px 16px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
   }
   .empty {
     text-align: center;
@@ -487,11 +566,15 @@
   }
   .tabs {
     display: flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    flex: none;
+    gap: 2px;
+    margin: 6px 25px 0 16px;
     border-bottom: 1px solid rgb(var(--border));
   }
   .tab {
-    padding: 6px 14px;
+    flex: 1 1 auto;
+    padding: 6px 7px;
     border: 0;
     border-bottom: 2px solid transparent;
     background: transparent;
@@ -508,6 +591,8 @@
     border-bottom-color: rgb(var(--accent));
   }
   .svc {
+    flex: none;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -517,22 +602,25 @@
     background: rgb(var(--panel));
   }
   .previewWrap {
-    display: flex;
-    justify-content: center;
-    padding: 12px;
+    padding: 8px;
     background: rgb(var(--bg));
     border: 1px solid rgb(var(--border));
     border-radius: var(--radius);
   }
-  .previewPanel {
-    /* Hug the content like the real widget does. */
+  .previewSlot, .thumb {
+    display: flex;
+    justify-content: safe center;
+    align-items: center;
+  }
+  .previewSlot {
+    max-height: min(44vh, 280px);
+  }
+  .previewSlot.tall {
+    max-height: min(61vh, 350px);
+  }
+  .sample {
+    flex: none;
     width: max-content;
-    min-width: 150px;
-    max-width: 320px;
-    padding: 9px 11px;
-    background: rgb(var(--panel));
-    border: 1px solid rgb(var(--border));
-    border-radius: 12px;
   }
   .field {
     display: flex;
@@ -543,26 +631,43 @@
     flex-direction: column;
     align-items: stretch;
   }
+  .field.range {
+    display: grid;
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr) 4.5ch;
+  }
+  .field.displayMode {
+    display: grid;
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+  }
   .flabel {
     font-size: 0.8rem;
     font-weight: 600;
     color: rgb(var(--fg-muted));
-    min-width: 96px;
   }
   .fval {
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
-    min-width: 40px;
     text-align: right;
   }
   input[type="range"] {
-    flex: 1;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
     accent-color: rgb(var(--accent));
   }
   .toggle {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+  }
+  .displayMode .toggle {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .displayMode .tbtn {
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
   }
   .stepperVal {
     min-width: 22px;
@@ -588,20 +693,21 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     margin-top: 4px;
   }
   .card {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    min-width: 0;
     gap: 6px;
-    padding: 10px;
+    padding: 8px;
     border: 1.5px solid rgb(var(--border));
     border-radius: 10px;
     background: rgb(var(--panel));
     cursor: pointer;
-    text-align: left;
+    text-align: center;
   }
   .card:hover {
     border-color: rgb(var(--accent) / 0.5);
@@ -611,15 +717,18 @@
     box-shadow: 0 0 0 1px rgb(var(--accent));
   }
   .thumb {
-    min-height: 60px;
-    display: flex;
-    align-items: center;
+    min-width: 0;
+    min-height: 48px;
     pointer-events: none;
-    overflow: hidden;
   }
   .cardlabel {
     font-size: 0.72rem;
     font-weight: 600;
+    line-height: 1.3;
+    min-height: 2.6em;
+    display: grid;
+    place-items: center;
+    overflow-wrap: anywhere;
     color: rgb(var(--fg-muted));
   }
   .check {
@@ -633,15 +742,22 @@
     accent-color: rgb(var(--accent));
   }
   .layoutOptions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    min-width: 0;
     margin: 0;
     padding: 6px 0 0;
     border: 0;
   }
   .layoutOptions legend {
     padding: 0;
+  }
+  .layoutOptions .check {
+    align-items: start;
+  }
+  .check input, .orderShow input {
+    flex: none;
   }
   .orderRow {
     display: flex;

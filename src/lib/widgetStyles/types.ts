@@ -21,9 +21,6 @@ export interface WidgetStyleProps {
   secondaryResetMs: number;
   primaryLabel: string;
   secondaryLabel: string;
-  /** Recent series of the primary window in the displayed unit (0-100, oldest first), for the
-   * trend line of `SparkLine`. Other styles ignore it. */
-  history?: number[];
 }
 
 export interface StyleCatalogEntry {

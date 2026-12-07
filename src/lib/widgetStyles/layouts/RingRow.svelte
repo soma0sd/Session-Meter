@@ -48,7 +48,7 @@
               {/if}
             </g>
           </svg>
-          <span class="num">{p}</span>
+          <span class="num" class:full={p === 100}>{p}</span>
         </div>
         <span class="rs p">{formatClock(resetMs(u.primary.resetsAt))}</span>
         {#if u.secondary}
@@ -102,6 +102,9 @@
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
+  }
+  .num.full {
+    font-size: 0.37rem;
   }
   .rs {
     font-size: 0.56rem;
