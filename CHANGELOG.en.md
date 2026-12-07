@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.2.1] - 2026-12-07
+
+### Fixed
+
+- Fixed "Continue with Google" in the Claude sign-in window, which failed to open the Google window.
+
 ## [2.2.0] - 2026-12-07
 
 ### Added

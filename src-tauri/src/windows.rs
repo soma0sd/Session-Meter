@@ -97,6 +97,19 @@ pub fn open_settings(app: &AppHandle) {
     show_and_focus(app, "settings");
 }
 
+/// Popups the Claude login page may open: the sign-in providers it offers, and the blank
+/// window some of their scripts create before navigating it.
+fn is_login_popup(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "about" => url.as_str() == "about:blank",
+        "https" => matches!(
+            url.host_str(),
+            Some("accounts.google.com" | "appleid.apple.com" | "claude.ai")
+        ),
+        _ => false,
+    }
+}
+
 /// Create (or focus) Claude's browser-login window. Must run on the main thread.
 /// Codex and Gemini use isolated helper processes instead of this shared webview.
 pub fn create_login_window(app: &AppHandle, service: &str) {
@@ -131,6 +144,15 @@ pub fn create_login_window(app: &AppHandle, service: &str) {
         .title(title)
         .inner_size(480.0, 760.0)
         .center()
+        // The webview blocks every popup unless a handler allows it, which breaks
+        // "Continue with Google": that flow signs in through a window.open popup.
+        .on_new_window(|url, _features| {
+            if is_login_popup(&url) {
+                tauri::webview::NewWindowResponse::Allow
+            } else {
+                tauri::webview::NewWindowResponse::Deny
+            }
+        })
         .build()
     {
         Ok(win) => {
