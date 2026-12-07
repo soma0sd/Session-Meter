@@ -33,10 +33,15 @@ GitHub판은 Tauri v2 업데이터와 GitHub Releases를 사용합니다.
 2. 저장소 **Secrets**에 다음을 추가합니다.
    - `TAURI_SIGNING_PRIVATE_KEY`: `~/.tauri/sessionmeter.key` 파일의 내용
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: 빈 값(키에 암호가 없음)
-3. 버전 태그(`vX.Y.Z`)를 push하면 GitHub Actions가 서명된 설치본 + `.sig` + `latest.json`을 릴리스
-   초안에 업로드합니다.
-4. **릴리스를 게시(publish)**합니다. 업데이터의 `releases/latest`는 게시된 릴리스만 인식하므로,
-   초안 상태로는 업데이트가 배포되지 않습니다.
+3. 버전 태그(`vX.Y.Z`)를 push하면 GitHub Actions가 서명된 설치본 + `.sig` + `latest.json`을 담은
+   **사전 릴리스(prerelease)**를 만듭니다. 릴리스 본문은 `CHANGELOG.md`·`CHANGELOG.en.md`의 해당 버전
+   항목에서 가져옵니다.
+4. 자산을 확인한 뒤 **정식 릴리스(Latest)로 승격**합니다. 업데이터의 `releases/latest`는 사전 릴리스를
+   제외하므로, 승격 전에는 업데이트가 배포되지 않습니다.
+
+   ```powershell
+   gh release edit vX.Y.Z --prerelease=false --latest
+   ```
 
 ## 동작 흐름
 
