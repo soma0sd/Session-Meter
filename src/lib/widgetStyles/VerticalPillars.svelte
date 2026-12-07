@@ -99,14 +99,14 @@
     gap: 1px;
   }
   .sp {
-    font-size: 1rem;
+    font-size: calc(1rem * var(--widget-font-scale, 1));
     font-weight: 800;
     line-height: 1.1;
     color: rgb(var(--m1));
     font-variant-numeric: tabular-nums;
   }
   .ss {
-    font-size: 0.72rem;
+    font-size: calc(0.72rem * var(--widget-font-scale, 1));
     font-weight: 700;
     line-height: 1.1;
     color: rgb(var(--m2));
@@ -119,7 +119,7 @@
     color: rgb(var(--m2) / 0.85);
   }
   .rst {
-    font-size: 0.58rem;
+    font-size: calc(0.58rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

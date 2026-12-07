@@ -1,6 +1,8 @@
 //! Tauri command handlers (IPC surface). Payloads are snake_case to match the
 //! TypeScript types in `src/lib/ipc.ts`.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 #[cfg(not(all(windows, feature = "microsoft-store")))]
@@ -80,42 +82,86 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
 }
 
+#[derive(Deserialize)]
+pub struct SettingsPatch {
+    theme: Option<String>,
+    language: Option<String>,
+    refresh_interval_min: Option<u64>,
+    github_auto_install_updates: Option<bool>,
+    notify: Option<config::NotifySettings>,
+    #[serde(default)]
+    widgets: HashMap<String, WidgetConfigPatch>,
+}
+
+#[derive(Deserialize)]
+struct WidgetConfigPatch {
+    style: Option<String>,
+    display_mode: Option<String>,
+    opacity: Option<f64>,
+    font_scale: Option<f64>,
+    always_on_top: Option<bool>,
+}
+
+impl SettingsPatch {
+    fn apply_to(self, settings: &mut Settings) {
+        if let Some(theme) = self.theme {
+            settings.theme = theme;
+        }
+        if let Some(language) = self.language {
+            settings.language = language;
+        }
+        if let Some(interval) = self.refresh_interval_min {
+            settings.refresh_interval_min = interval;
+        }
+        if let Some(enabled) = self.github_auto_install_updates {
+            settings.github_auto_install_updates = enabled;
+        }
+        if let Some(notify) = self.notify {
+            settings.notify = notify;
+        }
+        for (service, patch) in self.widgets {
+            let widget = settings.widgets.entry(service).or_default();
+            if let Some(style) = patch.style {
+                widget.style = style;
+            }
+            if let Some(mode) = patch.display_mode {
+                widget.display_mode = mode;
+            }
+            if let Some(opacity) = patch.opacity {
+                widget.opacity = opacity;
+            }
+            if let Some(scale) = patch.font_scale {
+                widget.font_scale = config::normalize_font_scale(scale);
+            }
+            if let Some(on) = patch.always_on_top {
+                widget.always_on_top = on;
+            }
+        }
+    }
+}
+
 /// Persist settings and apply side effects: widget always-on-top, tray repaint, and
 /// theme/settings change events. (Autostart is toggled via its own command; the poll
 /// interval is picked up automatically by the poller.)
 #[tauri::command]
-pub fn set_settings(app: AppHandle, state: State<'_, AppState>, mut settings: Settings) -> Result<(), String> {
-    let prev = state.settings.lock().unwrap().clone();
+pub fn set_settings(app: AppHandle, state: State<'_, AppState>, settings: SettingsPatch) -> Result<(), String> {
+    // Apply only the edited fields while holding the lock, including during persistence.
+    let (prev, settings) = {
+        let mut current = state.settings.lock().unwrap();
+        let mut next = current.clone();
+        settings.apply_to(&mut next);
+        config::save(&app, &next).map_err(|e| e.to_string())?;
+        let prev = std::mem::replace(&mut *current, next.clone());
+        (prev, next)
+    };
 
-    // Preserve stored per-service widget config for any service the incoming payload omits. Only
-    // the Widget Style window owns widget config; the Settings window sends the whole Settings
-    // object and can carry a not-yet-loaded (empty) or stale `widgets` map (its `s` starts from
-    // defaults and is filled by an async `getSettings()`). A blind replace would then wipe the
-    // user's widget styles - observed as the widget style resetting after an update, when the
-    // freshly re-created Settings window saved before its `widgets` had loaded. Merge instead:
-    // services present in the payload win; services absent keep their stored config. This is the
-    // only place a full `widgets` map is written from the frontend, so it is the single guard.
-    for (svc, wc) in &prev.widgets {
-        settings
-            .widgets
-            .entry(svc.clone())
-            .or_insert_with(|| wc.clone());
-    }
-
-    // Docking is edited only through `set_dock_config` and the two dock toggles below; never let
-    // a full-settings save from another window (which may hold an older copy) roll it back.
-    settings.dock = prev.dock.clone();
-
-    // Re-assert each service widget's layering (always-on-top + taskbar presence) from its
-    // (possibly changed) config.
     for (svc, wc) in &settings.widgets {
-        if let Some(win) = app.get_webview_window(&crate::windows::widget_label(svc)) {
-            windows::apply_layering(&win, wc.always_on_top);
+        if wc.always_on_top != prev.widget(svc).always_on_top {
+            if let Some(win) = app.get_webview_window(&crate::windows::widget_label(svc)) {
+                windows::apply_layering(&win, wc.always_on_top);
+            }
         }
     }
-
-    *state.settings.lock().unwrap() = settings.clone();
-    config::save(&app, &settings).map_err(|e| e.to_string())?;
 
     tray::update_tray(&app);
     if settings.theme != prev.theme {
@@ -506,6 +552,7 @@ pub struct DockConfigPatch {
     pub columns: Option<u32>,
     pub order: Option<Vec<String>>,
     pub opacity: Option<f64>,
+    pub font_scale: Option<f64>,
     pub always_on_top: Option<bool>,
     pub move_lock: Option<bool>,
 }
@@ -527,6 +574,9 @@ impl DockConfigPatch {
         if let Some(opacity) = self.opacity {
             dock.opacity = opacity.clamp(0.2, 1.0);
         }
+        if let Some(scale) = self.font_scale {
+            dock.font_scale = config::normalize_font_scale(scale);
+        }
         if let Some(always_on_top) = self.always_on_top {
             dock.always_on_top = always_on_top;
         }
@@ -537,7 +587,7 @@ impl DockConfigPatch {
 }
 
 #[cfg(test)]
-mod dock_tests {
+mod settings_patch_tests {
     use super::*;
 
     #[test]
@@ -545,6 +595,7 @@ mod dock_tests {
         let mut dock = config::DockConfig {
             layout: "ring-row".to_string(),
             order: vec!["codex".to_string(), "claude".to_string()],
+            font_scale: 1.3,
             move_lock: true,
             ..Default::default()
         };
@@ -553,11 +604,35 @@ mod dock_tests {
         assert_eq!(dock.columns, 4);
         assert_eq!(dock.layout, "ring-row");
         assert_eq!(dock.order, ["codex", "claude"]);
+        assert_eq!(dock.font_scale, 1.3);
         assert!(dock.move_lock);
 
-        let patch: DockConfigPatch = serde_json::from_str(r#"{"layout":"unknown"}"#).unwrap();
+        let patch: DockConfigPatch = serde_json::from_str(r#"{"layout":"unknown","font_scale":2}"#).unwrap();
         patch.apply_to(&mut dock);
         assert_eq!(dock.layout, "grid");
+        assert_eq!(dock.font_scale, 1.5);
+    }
+
+    #[test]
+    fn settings_patches_keep_font_scales_and_unedited_widget_fields() {
+        let mut settings = Settings::default();
+        settings.dock.font_scale = 1.45;
+        settings.widgets.entry("claude".into()).or_default().move_lock = true;
+        for json in [
+            r#"{"widgets":{"claude":{"font_scale":0.7}}}"#,
+            r#"{"widgets":{"claude":{"opacity":0.5},"codex":{"font_scale":1.35}}}"#,
+            r#"{"theme":"dark"}"#,
+        ] {
+            let patch: SettingsPatch = serde_json::from_str(json).unwrap();
+            patch.apply_to(&mut settings);
+        }
+        let claude = settings.widget("claude");
+        assert_eq!(claude.font_scale, 0.8);
+        assert_eq!(claude.opacity, 0.5);
+        assert!(claude.move_lock);
+        assert_eq!(settings.widget("codex").font_scale, 1.35);
+        assert_eq!(settings.dock.font_scale, 1.45);
+        assert_eq!(settings.theme, "dark");
     }
 }
 

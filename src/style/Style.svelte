@@ -20,7 +20,7 @@
     type Settings,
     type UsageSnapshot,
     type ServiceStatus,
-    type WidgetConfig,
+    type WidgetConfigPatch,
     type DockConfigPatch,
     type DockLayout,
   } from "../lib/ipc";
@@ -95,8 +95,7 @@
     }));
   }
 
-  // Re-read persisted settings on focus so a change here never saves a stale snapshot that would
-  // revert a change made in another window. Safe: every control saves on change.
+  // Show the latest saved settings when the window regains focus.
   async function refreshSettings() {
     try {
       s = await getSettings();
@@ -138,20 +137,14 @@
     unlisteners.forEach((u) => u());
   });
 
-  async function save() {
+  async function updateWidget(service: string, patch: WidgetConfigPatch) {
     if (!s) return;
+    s.widgets = { ...s.widgets, [service]: { ...widgetConfig(s, service), ...patch } };
     try {
-      await setSettings($state.snapshot(s));
+      await setSettings({ widgets: { [service]: patch } });
     } catch {
       /* preview */
     }
-  }
-
-  function updateWidget(service: string, patch: Partial<WidgetConfig>) {
-    if (!s) return;
-    const cur = widgetConfig(s, service);
-    s.widgets = { ...s.widgets, [service]: { ...cur, ...patch } };
-    void save();
   }
 
   // Visibility has a live-window side-effect, so it goes through its own command (not the plain
@@ -358,6 +351,8 @@
             <span class="fval">{Math.round(dock.opacity * 100)}%</span>
           </div>
 
+          {@render fontScaleControl(dock.font_scale, !dock.enabled, (font_scale) => saveDock({ font_scale }))}
+
           <label class="check">
             <input
               type="checkbox"
@@ -374,9 +369,10 @@
       {#each loggedIn.filter((x) => x.id === activeService) as svc (svc.id)}
         {@const wc = widgetConfig(s, svc.id)}
         {@const docked = isDockedMember(svc.id)}
+        {@const fontScale = docked ? s.dock.font_scale : wc.font_scale}
         <section class="svc">
           <div class="previewWrap">
-            <div class="previewPanel">
+            <div class="previewPanel" style:--widget-font-scale={fontScale}>
               {#if svc.id === "antigravity_ide"}
                 <AntigravityPair styleId={wc.style} snapshot={previewSnap(svc.id)} {now} displayMode={wc.display_mode} />
               {:else}
@@ -407,7 +403,7 @@
 
           <div class="field col">
             <span class="flabel">{$t("widgetStyle.pickStyle")}</span>
-            <div class="grid">
+            <div class="grid" style:--widget-font-scale={fontScale}>
               {#each catalog as entry (entry.id)}
                 <button
                   type="button"
@@ -440,6 +436,8 @@
             <span class="fval">{Math.round(wc.opacity * 100)}%</span>
           </div>
 
+          {@render fontScaleControl(fontScale, docked, (font_scale) => updateWidget(svc.id, { font_scale }))}
+
           <label class="check">
             <input
               type="checkbox"
@@ -463,6 +461,23 @@
     {/if}
   </main>
 </div>
+
+{#snippet fontScaleControl(value: number, disabled: boolean, change: (value: number) => void)}
+  {@const percent = `${Math.round(value * 100)}%`}
+  <label class="field">
+    <span class="flabel">{$t("widgetStyle.fontScale")}</span>
+    <input
+      type="range"
+      min="0.8"
+      max="1.5"
+      step="0.05"
+      {disabled}
+      {value}
+      aria-valuetext={percent}
+      oninput={(e) => change(e.currentTarget.valueAsNumber)} />
+    <span class="fval" aria-hidden="true">{percent}</span>
+  </label>
+{/snippet}
 
 <style>
   .win {
@@ -528,11 +543,16 @@
     /* Hug the content like the real widget does. */
     width: max-content;
     min-width: 150px;
-    max-width: 320px;
+    max-width: 100%;
     padding: 9px 11px;
     background: rgb(var(--panel));
     border: 1px solid rgb(var(--border));
     border-radius: 12px;
+  }
+  .previewPanel,
+  .thumb {
+    --widget-label-wrap: normal;
+    overflow-wrap: anywhere;
   }
   .field {
     display: flex;
@@ -588,7 +608,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(220px, calc(220px * var(--widget-font-scale)))), 1fr));
     gap: 10px;
     margin-top: 4px;
   }
@@ -615,7 +635,27 @@
     display: flex;
     align-items: center;
     pointer-events: none;
-    overflow: hidden;
+    container-type: inline-size;
+  }
+  .thumb > :global(*),
+  .previewPanel :global(.pair.compact > .grp),
+  .thumb :global(.pair.compact > .grp) {
+    max-width: 100%;
+  }
+  .previewPanel :global(.pair.compact),
+  .thumb :global(.pair.compact) {
+    flex-wrap: wrap;
+  }
+  @container (max-width: 240px) {
+    .thumb :global(.da:not(.compact)),
+    .thumb :global(.hx:not(.compact)) {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .thumb :global(.arcwrap),
+    .thumb :global(.hexwrap) {
+      align-self: center;
+    }
   }
   .cardlabel {
     font-size: 0.72rem;

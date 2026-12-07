@@ -40,16 +40,17 @@
     white-space: nowrap;
   }
   .r {
-    font-size: 0.58rem;
+    font-size: calc(0.58rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
   }
   .k {
-    font-size: 0.64rem;
+    font-size: calc(0.64rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
+    white-space: var(--widget-label-wrap, nowrap);
   }
   .v {
-    font-size: 0.68rem;
+    font-size: calc(0.68rem * var(--widget-font-scale, 1));
     font-weight: 700;
     text-align: right;
     font-variant-numeric: tabular-nums;

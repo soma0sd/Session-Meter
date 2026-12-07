@@ -5,7 +5,7 @@
   import { shownPct, type DisplayMode } from "../types";
   import { toUnits } from "./pairs";
 
-  // Placement layout "stack-mini": one 17px row per service (Antigravity: per model group) in
+  // Placement layout "stack-mini": one row per service (Antigravity: per model group) in
   // placement order. Each row: service icon, a bar for the primary window with a hairline for the
   // secondary one, then both readouts with their own reset clocks.
   let {
@@ -59,7 +59,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    height: 17px;
+    min-height: 17px;
     white-space: nowrap;
   }
   .bars {
@@ -92,7 +92,7 @@
   .pv {
     min-width: 3.1ch;
     text-align: right;
-    font-size: 0.78rem;
+    font-size: calc(0.78rem * var(--widget-font-scale, 1));
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
@@ -100,13 +100,13 @@
   .sv {
     min-width: 3.1ch;
     text-align: right;
-    font-size: 0.68rem;
+    font-size: calc(0.68rem * var(--widget-font-scale, 1));
     font-weight: 700;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
   }
   .rs {
-    font-size: 0.58rem;
+    font-size: calc(0.58rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
   }

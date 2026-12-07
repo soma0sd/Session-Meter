@@ -48,7 +48,7 @@
               {/if}
             </g>
           </svg>
-          <span class="num">{p}</span>
+          <span class="num" class:full={p === 100}>{p}</span>
         </div>
         <span class="rs p">{formatClock(resetMs(u.primary.resetsAt))}</span>
         {#if u.secondary}
@@ -98,13 +98,17 @@
     inset: 0;
     display: grid;
     place-items: center;
-    font-size: 0.6rem;
+    /* The inner ring has only 12px of space for the readout. */
+    font-size: min(calc(0.56rem * var(--widget-font-scale, 1)), 0.59rem);
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
+  .num.full {
+    font-size: min(calc(0.56rem * var(--widget-font-scale, 1)), 0.42rem);
+  }
   .rs {
-    font-size: 0.56rem;
+    font-size: calc(0.56rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

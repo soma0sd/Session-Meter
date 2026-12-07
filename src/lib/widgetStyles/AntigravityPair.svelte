@@ -83,7 +83,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.64rem;
+    font-size: calc(0.64rem * var(--widget-font-scale, 1));
     font-weight: 700;
     color: rgb(var(--fg-muted));
     white-space: nowrap;

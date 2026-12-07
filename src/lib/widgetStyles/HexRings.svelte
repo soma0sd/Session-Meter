@@ -38,7 +38,7 @@
       {/if}
     </svg>
     <div class="center">
-      <span class="cpct" class:small={variant === "compact"}>{pShown}%</span>
+      <span class="cpct" class:full={pShown === 100}>{pShown}%</span>
     </div>
   </div>
 
@@ -109,13 +109,23 @@
       0 0 3px rgb(var(--panel));
   }
   .cpct {
-    font-size: 0.95rem;
+    /* Fit the percentage inside the inner hexagon without stretching the gauge. */
+    --center-size: 0.95rem;
+    --center-max: 0.95rem;
+    font-size: min(calc(var(--center-size) * var(--widget-font-scale, 1)), var(--center-max));
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
-  .cpct.small {
-    font-size: 0.72rem;
+  .cpct.full {
+    --center-max: 0.72rem;
+  }
+  .hx.compact .cpct {
+    --center-size: 0.72rem;
+    --center-max: 0.62rem;
+  }
+  .hx.compact .cpct.full {
+    --center-max: 0.48rem;
   }
   .side {
     display: flex;
@@ -130,13 +140,13 @@
     color: rgb(var(--m2) / 0.85);
   }
   .rs {
-    font-size: 0.58rem;
+    font-size: calc(0.58rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   .ss {
-    font-size: 0.82rem;
+    font-size: calc(0.82rem * var(--widget-font-scale, 1));
     font-weight: 700;
     line-height: 1;
     color: rgb(var(--m2));

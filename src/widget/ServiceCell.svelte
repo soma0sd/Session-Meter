@@ -112,10 +112,6 @@
   .cell {
     display: flex;
     flex-direction: column;
-    /* A grid cell may be narrower than its content once the docked window hits its maximum
-       width; clip rather than overflow into the neighbour. */
-    min-width: 0;
-    overflow: hidden;
   }
   .cell.titled {
     padding: 4px 7px 5px;
@@ -145,7 +141,7 @@
     align-items: center;
     gap: 4px;
     margin-bottom: 3px;
-    font-size: 0.66rem;
+    font-size: calc(0.66rem * var(--widget-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.02em;
     color: rgb(var(--fg-muted));
@@ -167,7 +163,7 @@
   }
   .empty {
     text-align: center;
-    font-size: 0.74rem;
+    font-size: calc(0.74rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     padding: 12px 8px;
     white-space: nowrap;

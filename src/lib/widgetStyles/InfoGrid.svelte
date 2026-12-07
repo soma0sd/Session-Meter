@@ -74,31 +74,31 @@
     padding-right: 8px;
   }
   .btitle {
-    font-size: 0.68rem;
+    font-size: calc(0.68rem * var(--widget-font-scale, 1));
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: rgb(var(--fg-muted));
     border-bottom: 1px dashed rgb(var(--border));
     padding-bottom: 2px;
-    white-space: nowrap;
+    white-space: var(--widget-label-wrap, nowrap);
   }
   .item {
     display: flex;
     flex-direction: column;
   }
   .k {
-    font-size: 0.65rem;
+    font-size: calc(0.65rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
-    white-space: nowrap;
+    white-space: var(--widget-label-wrap, nowrap);
   }
   .v {
-    font-size: 0.82rem;
+    font-size: calc(0.82rem * var(--widget-font-scale, 1));
     font-weight: 700;
     line-height: 1.2;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    white-space: var(--widget-label-wrap, nowrap);
   }
   .v.p {
     color: rgb(var(--m1));

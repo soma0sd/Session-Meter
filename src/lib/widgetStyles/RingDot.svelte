@@ -2,7 +2,7 @@
   import { formatClock } from "../countdown";
   import { shownPct, type WidgetStyleProps } from "./types";
 
-  // Smallest ring: primary % in the middle of a 34px ring, the secondary window as a thin outer
+  // Smallest ring: primary % in the middle of a 28px ring, the secondary window as a thin outer
   // ring, the reset clock beside it. Compact only.
   let {
     displayMode,
@@ -27,7 +27,7 @@
       <circle class="track" cx="50" cy="50" r="32" stroke-width="12" />
       <circle class="p" cx="50" cy="50" r="32" stroke-width="12" pathLength="100" stroke-dasharray="100" stroke-dashoffset={100 - pShown} transform="rotate(-90 50 50)" />
     </svg>
-    <span class="num">{pShown}</span>
+    <span class="num" class:full={pShown === 100}>{pShown}</span>
   </div>
   <div class="resets">
     <span class="reset p">{formatClock(primaryResetMs)}</span>
@@ -83,13 +83,17 @@
     inset: 0;
     display: grid;
     place-items: center;
-    font-size: 0.6rem;
+    /* Keep all digits inside the inner ring at the largest scale. */
+    font-size: min(calc(0.6rem * var(--widget-font-scale, 1)), 0.66rem);
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
+  .num.full {
+    font-size: min(calc(0.6rem * var(--widget-font-scale, 1)), 0.47rem);
+  }
   .reset {
-    font-size: 0.58rem;
+    font-size: calc(0.58rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

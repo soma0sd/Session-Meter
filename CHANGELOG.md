@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를
 따르며, 버전은 [SemVer](https://semver.org/lang/ko/)를 따릅니다. 항목은 마이너 버전 단위로 묶습니다.
 
+## [Unreleased]
+
+### Added
+
+- 스타일 갤러리에서 개별 위젯과 도킹 창의 글자 크기를 80~150%로 조절할 수 있습니다.
+
 ## [2.1.0] - 2026-12-06
 
 ### Added

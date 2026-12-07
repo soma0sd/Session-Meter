@@ -89,12 +89,12 @@
     white-space: nowrap;
   }
   .label {
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg));
-    white-space: nowrap;
+    white-space: var(--widget-label-wrap, nowrap);
   }
   .label.sub {
-    font-size: 0.7rem;
+    font-size: calc(0.7rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
   }
   .val {
@@ -104,10 +104,11 @@
   }
   .val.p {
     color: rgb(var(--m1));
+    font-size: calc(13px * var(--widget-font-scale, 1));
   }
   .val.s {
     color: rgb(var(--m2));
-    font-size: 0.82rem;
+    font-size: calc(0.82rem * var(--widget-font-scale, 1));
   }
   /* Compact secondary row: window name, thin bar, value. */
   .srow {
@@ -117,11 +118,12 @@
     white-space: nowrap;
   }
   .slabel {
-    font-size: 0.6rem;
+    font-size: calc(0.6rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
+    white-space: var(--widget-label-wrap, nowrap);
   }
   .srow .val.s {
-    font-size: 0.68rem;
+    font-size: calc(0.68rem * var(--widget-font-scale, 1));
   }
   .bar.grow {
     flex: 1;
@@ -151,7 +153,7 @@
     background: rgb(var(--m2));
   }
   .reset {
-    font-size: 0.6rem;
+    font-size: calc(0.6rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

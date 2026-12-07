@@ -55,6 +55,7 @@ export interface WidgetConfig {
   style: string;
   display_mode: "remaining" | "used";
   opacity: number;
+  font_scale: number;
   always_on_top: boolean;
   move_lock: boolean;
   visible: boolean;
@@ -66,7 +67,7 @@ export interface WidgetConfig {
 export type DockLayout = "grid" | "stack-mini" | "ring-row";
 
 /** Docked services share a window and move together. See the Widget Style window's Placement
- *  tab. The dock has its own opacity, always-on-top and move-lock settings, since the
+ *  tab. The dock has its own opacity, font scale, always-on-top and move-lock settings, since the
  *  per-service ones only apply to a service's own window. */
 export interface DockConfig {
   enabled: boolean;
@@ -76,6 +77,7 @@ export interface DockConfig {
   /** Service ids in placement order. */
   order: string[];
   opacity: number;
+  font_scale: number;
   always_on_top: boolean;
   move_lock: boolean;
   anchor_x: number;
@@ -100,12 +102,18 @@ export interface Settings {
   dock: DockConfig;
 }
 
+export type WidgetConfigPatch = Partial<Pick<WidgetConfig, "style" | "display_mode" | "opacity" | "font_scale" | "always_on_top">>;
+export type SettingsPatch = Partial<Pick<Settings, "theme" | "language" | "refresh_interval_min" | "github_auto_install_updates" | "notify">> & {
+  widgets?: Record<string, WidgetConfigPatch>;
+};
+
 /** The defaults Rust applies to a service with no saved widget config (`WidgetConfig::default`). */
 export function defaultWidgetConfig(): WidgetConfig {
   return {
     style: "focus-slim-detailed",
     display_mode: "remaining",
     opacity: 0.9,
+    font_scale: 1,
     always_on_top: true,
     move_lock: false,
     visible: true,
@@ -243,11 +251,12 @@ function mockUsage(service?: string): UsageSnapshot {
   };
 }
 function mockSettings(): Settings {
-  // Browser preview only: `?style=<catalog id>` picks the widget style for every service, so
-  // each style can be looked at in the widget page (widget.html?service=...&style=...).
+  // Browser preview only: `?style=<catalog id>&font=1.3` overrides every service's readout.
   const params = new URLSearchParams(location.search);
   const style = params.get("style") || "focus-slim-detailed";
-  const widget = (): WidgetConfig => ({ ...defaultWidgetConfig(), style });
+  const font = Number(params.get("font")?.trim() || 1);
+  const font_scale = Number.isFinite(font) ? Math.max(0.8, Math.min(1.5, font)) : 1;
+  const widget = (): WidgetConfig => ({ ...defaultWidgetConfig(), style, font_scale });
   return {
     theme: "system",
     language: "auto",
@@ -270,6 +279,7 @@ function mockSettings(): Settings {
       columns: Number(params.get("cols")) || 2,
       order: [],
       opacity: 0.9,
+      font_scale,
       always_on_top: true,
       move_lock: false,
       anchor_x: 0,
@@ -300,7 +310,7 @@ export const getHistory = (range: string, service?: string) =>
 
 // --- settings ---
 export const getSettings = () => call<Settings>("get_settings", undefined, mockSettings);
-export const setSettings = (settings: Settings) =>
+export const setSettings = (settings: SettingsPatch) =>
   call<void>("set_settings", { settings }, () => undefined);
 export const getEffectiveLocale = () =>
   call<Locale>("get_effective_locale", undefined, () => matchLocale(navigator.language) ?? "en");

@@ -80,6 +80,8 @@ pub struct WidgetConfig {
     pub style: String,        // style catalog id, e.g. "focus-slim-detailed"
     pub display_mode: String, // remaining | used (the widget's number display mode)
     pub opacity: f64,
+    #[serde(deserialize_with = "deserialize_font_scale")]
+    pub font_scale: f64,
     pub always_on_top: bool,
     pub move_lock: bool,
     pub visible: bool, // desired widget visibility (a watchdog keeps the window in sync)
@@ -94,6 +96,7 @@ impl Default for WidgetConfig {
             style: "focus-slim-detailed".to_string(),
             display_mode: "remaining".to_string(),
             opacity: 0.9,
+            font_scale: 1.0,
             always_on_top: true,
             move_lock: false,
             visible: true,
@@ -103,7 +106,7 @@ impl Default for WidgetConfig {
 }
 
 /// Widget docking: the docked services are drawn as cells of one shared window (see
-/// `dock.rs`). The group window has appearance/behavior settings of its own - `opacity`,
+/// `dock.rs`). The group window has appearance/behavior settings of its own - `opacity`, `font_scale`,
 /// `always_on_top`, `move_lock` - because it is one window, not the per-service ones the
 /// members carry for their own windows. `anchor_x`/`anchor_y` (the group window's position)
 /// are NOT serialized here in practice - `load`/`save` overlay them from `window.json` (see
@@ -119,6 +122,8 @@ pub struct DockConfig {
     /// Service ids in placement order.
     pub order: Vec<String>,
     pub opacity: f64,
+    #[serde(deserialize_with = "deserialize_font_scale")]
+    pub font_scale: f64,
     pub always_on_top: bool,
     pub move_lock: bool,
     pub anchor_x: i32,
@@ -133,6 +138,7 @@ impl Default for DockConfig {
             columns: 2,
             order: Vec::new(),
             opacity: 0.9,
+            font_scale: 1.0,
             always_on_top: true,
             move_lock: false,
             anchor_x: 0,
@@ -146,6 +152,18 @@ pub fn normalize_dock_layout(layout: String) -> String {
         "grid" | "stack-mini" | "ring-row" => layout,
         _ => DockConfig::default().layout,
     }
+}
+
+pub fn normalize_font_scale(scale: f64) -> f64 {
+    if scale.is_finite() {
+        scale.clamp(0.8, 1.5)
+    } else {
+        1.0
+    }
+}
+
+fn deserialize_font_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+    f64::deserialize(d).map(normalize_font_scale)
 }
 
 fn deserialize_dock_layout<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
@@ -785,6 +803,19 @@ mod settings_tests {
         assert!((s.dock.opacity - 0.9).abs() < 1e-9, "dock window defaults to 90% opacity");
         assert!(s.dock.always_on_top, "dock window defaults to always on top");
         assert!(!s.dock.move_lock, "dock window defaults to movable");
+    }
+
+    #[test]
+    fn font_scale_defaults_and_clamps_on_load() {
+        let s: Settings = serde_json::from_str(
+            r#"{"widgets":{"claude":{},"codex":{"font_scale":0.5}},"dock":{"font_scale":2}}"#,
+        ).unwrap();
+        assert_eq!(s.widget("claude").font_scale, 1.0);
+        assert_eq!(s.widget("codex").font_scale, 0.8);
+        assert_eq!(s.dock.font_scale, 1.5);
+        assert_eq!(serde_json::from_str::<DockConfig>("{}").unwrap().font_scale, 1.0);
+        assert_eq!(normalize_font_scale(f64::NAN), 1.0);
+        assert_eq!(normalize_font_scale(f64::INFINITY), 1.0);
     }
 
     #[test]

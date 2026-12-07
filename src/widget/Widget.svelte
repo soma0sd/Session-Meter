@@ -34,9 +34,6 @@
   import RingRow from "../lib/widgetStyles/layouts/RingRow.svelte";
   import { DEFAULT_STYLE, catalogEntry, colorsFor, iconFor, isIconLine } from "../lib/widgetStyles/types";
 
-  // The window is sized to the panel content; this caps how wide a long label can push one
-  // service's cell. The docked window allows this much per column.
-  const MAX_CELL_W = 360;
   // Below this content width, the tool icons are collapsed into a kebab dropdown so they
   // don't force the widget wider than its content.
   const ICON_ROW_MIN = 208;
@@ -107,7 +104,6 @@
   const columns = $derived(
     isGroup ? Math.max(1, Math.min(settings?.dock.columns ?? 1, Math.max(1, units.length))) : 1,
   );
-  const maxW = $derived(MAX_CELL_W * columns);
   // Only ServiceCell layouts use per-service icon-only styles.
   const ultra = $derived(
     layout === "grid" &&
@@ -140,6 +136,7 @@
         ? settings.dock.opacity
         : widgetConfig(settings, myService).opacity,
   );
+  const fontScale = $derived((isGroup ? settings?.dock.font_scale : cellConfig(myService).font_scale) ?? 1);
   let now = $state(Date.now());
   let updateInfo = $state<UpdateInfo | null>(null);
   let updating = $state(false);
@@ -157,6 +154,7 @@
   const showInlineMenu = $derived(showHeader && !ultra && collapsed);
 
   let panelEl: HTMLElement | undefined;
+  let headerEl = $state<HTMLElement | undefined>();
   let menuEl = $state<HTMLElement | undefined>(undefined);
   let contentEl: HTMLElement | undefined;
   let ro: ResizeObserver | undefined;
@@ -220,11 +218,20 @@
   }
 
   async function fitWindow() {
-    if (!panelEl) return;
-    if (contentEl) contentWidth = Math.ceil(contentEl.getBoundingClientRect().width);
-    const rect = panelEl.getBoundingClientRect();
-    const panelW = Math.ceil(rect.width);
-    const panelH = Math.ceil(rect.height);
+    if (!panelEl || !contentEl) return;
+    const content = contentEl.getBoundingClientRect();
+    contentWidth = Math.ceil(content.width);
+    const header = headerEl?.getBoundingClientRect();
+    const kebab = ultra && !isGroup ? menuButton : undefined;
+    const box = getComputedStyle(panelEl);
+    const horizontal = parseFloat(box.paddingLeft) + parseFloat(box.paddingRight)
+      + parseFloat(box.borderLeftWidth) + parseFloat(box.borderRightWidth);
+    const vertical = parseFloat(box.paddingTop) + parseFloat(box.paddingBottom)
+      + parseFloat(box.borderTopWidth) + parseFloat(box.borderBottomWidth);
+    const kebabWidth = kebab ? kebab.offsetWidth + parseFloat(getComputedStyle(kebab).marginLeft) : 0;
+    const headerHeight = header && headerEl ? header.height + parseFloat(getComputedStyle(headerEl).marginBottom) : 0;
+    const panelW = Math.ceil(Math.max(content.width + kebabWidth, header?.width ?? 0) + horizontal);
+    const panelH = Math.ceil(Math.max(content.height, kebab?.offsetHeight ?? 0) + headerHeight + vertical);
     if (panelW <= 0 || panelH <= 0) return;
 
     const popover = menuOpen ? menuEl : undefined;
@@ -312,6 +319,7 @@
     columns;
     layout;
     showHeader;
+    fontScale;
     requestFit();
   });
 
@@ -501,7 +509,7 @@
     class:group={isGroup}
     class:ultra={ultra && !showHeader}
     bind:this={panelEl}
-    style:max-width={layout === "grid" && !ultra ? `${maxW}px` : undefined}
+    style:--widget-font-scale={fontScale}
     style:--m1={serviceColors?.m1}
     style:--m2={serviceColors?.m2}
     onpointerdown={startDrag}>
@@ -532,7 +540,7 @@
       <button class="tool" class:active={moveLocked} title={$t("widget.moveLock")} aria-label={$t("widget.moveLock")} onclick={toggleLock}>{@html moveLocked ? LOCK : UNLOCK}</button>
     {/snippet}
     {#if showHeader}
-      <header>
+      <header bind:this={headerEl}>
         <span class="title">
           {#if isGroup}
             <span>{$t("app.name")}</span>
@@ -661,7 +669,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 0.74rem;
+    font-size: calc(0.74rem * var(--widget-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.02em;
     color: rgb(var(--fg-muted));
@@ -788,7 +796,6 @@
        Keep it. */
     align-self: flex-start;
     width: max-content;
-    max-width: 100%;
   }
   .content.grid {
     display: grid;
@@ -804,7 +811,7 @@
   }
   .empty {
     text-align: center;
-    font-size: 0.74rem;
+    font-size: calc(0.74rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg-muted));
     padding: 12px 8px;
     white-space: nowrap;

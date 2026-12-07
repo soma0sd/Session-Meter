@@ -97,8 +97,9 @@
     gap: 8px;
   }
   .label {
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--widget-font-scale, 1));
     color: rgb(var(--fg));
+    white-space: var(--widget-label-wrap, nowrap);
   }
   .val {
     font-weight: 700;
@@ -106,6 +107,7 @@
   }
   .val.p {
     color: rgb(var(--m1));
+    font-size: calc(13px * var(--widget-font-scale, 1));
   }
   svg {
     display: block;
@@ -141,19 +143,19 @@
     gap: 4px;
   }
   .p {
-    font-size: 0.8rem;
+    font-size: calc(0.8rem * var(--widget-font-scale, 1));
     font-weight: 800;
     color: rgb(var(--m1));
     font-variant-numeric: tabular-nums;
   }
   .s {
-    font-size: 0.68rem;
+    font-size: calc(0.68rem * var(--widget-font-scale, 1));
     font-weight: 700;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
   }
   .r {
-    font-size: 0.58rem;
+    font-size: calc(0.58rem * var(--widget-font-scale, 1));
     font-weight: 400;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
