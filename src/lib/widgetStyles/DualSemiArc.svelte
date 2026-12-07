@@ -97,7 +97,7 @@
     bottom: 0;
     left: 50%;
     transform: translateX(-50%);
-    font-size: min(calc(0.76rem * var(--widget-font-scale, 1)), 1rem);
+    font-size: 0.76rem;
     font-weight: 700;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
@@ -108,7 +108,7 @@
       0 0 3px rgb(var(--panel));
   }
   .da.compact .center {
-    font-size: min(calc(0.72rem * var(--widget-font-scale, 1)), 0.76rem);
+    font-size: 0.72rem;
     font-weight: 800;
     bottom: -1px;
   }
@@ -125,13 +125,13 @@
     color: rgb(var(--m2) / 0.85);
   }
   .rs {
-    font-size: calc(0.58rem * var(--widget-font-scale, 1));
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   .ss {
-    font-size: calc(0.82rem * var(--widget-font-scale, 1));
+    font-size: 0.82rem;
     font-weight: 700;
     line-height: 1;
     color: rgb(var(--m2));

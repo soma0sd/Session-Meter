@@ -45,7 +45,7 @@
       columns: 2,
       order: [],
       opacity: 0.9,
-      font_scale: 1,
+      ui_scale: 1,
       always_on_top: true,
       move_lock: false,
       anchor_x: 0,

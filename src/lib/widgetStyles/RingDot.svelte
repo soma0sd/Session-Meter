@@ -83,17 +83,16 @@
     inset: 0;
     display: grid;
     place-items: center;
-    /* Keep all digits inside the inner ring at the largest scale. */
-    font-size: min(calc(0.6rem * var(--widget-font-scale, 1)), 0.66rem);
+    font-size: 0.6rem;
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
   .num.full {
-    font-size: min(calc(0.6rem * var(--widget-font-scale, 1)), 0.47rem);
+    font-size: 0.44rem;
   }
   .reset {
-    font-size: calc(0.58rem * var(--widget-font-scale, 1));
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

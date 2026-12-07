@@ -141,7 +141,7 @@
     align-items: center;
     gap: 4px;
     margin-bottom: 3px;
-    font-size: calc(0.66rem * var(--widget-font-scale, 1));
+    font-size: 0.66rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     color: rgb(var(--fg-muted));
@@ -163,7 +163,7 @@
   }
   .empty {
     text-align: center;
-    font-size: calc(0.74rem * var(--widget-font-scale, 1));
+    font-size: 0.74rem;
     color: rgb(var(--fg-muted));
     padding: 12px 8px;
     white-space: nowrap;

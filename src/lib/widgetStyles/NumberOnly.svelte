@@ -42,19 +42,19 @@
     white-space: nowrap;
   }
   .p {
-    font-size: calc(0.9rem * var(--widget-font-scale, 1));
+    font-size: 0.9rem;
     font-weight: 800;
     color: rgb(var(--m1));
     font-variant-numeric: tabular-nums;
   }
   .s {
-    font-size: calc(0.7rem * var(--widget-font-scale, 1));
+    font-size: 0.7rem;
     font-weight: 700;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
   }
   .reset {
-    font-size: calc(0.58rem * var(--widget-font-scale, 1));
+    font-size: 0.58rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
   }

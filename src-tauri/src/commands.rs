@@ -98,7 +98,7 @@ struct WidgetConfigPatch {
     style: Option<String>,
     display_mode: Option<String>,
     opacity: Option<f64>,
-    font_scale: Option<f64>,
+    ui_scale: Option<f64>,
     always_on_top: Option<bool>,
 }
 
@@ -130,8 +130,8 @@ impl SettingsPatch {
             if let Some(opacity) = patch.opacity {
                 widget.opacity = opacity;
             }
-            if let Some(scale) = patch.font_scale {
-                widget.font_scale = config::normalize_font_scale(scale);
+            if let Some(scale) = patch.ui_scale {
+                widget.ui_scale = config::normalize_ui_scale(scale);
             }
             if let Some(on) = patch.always_on_top {
                 widget.always_on_top = on;
@@ -552,7 +552,7 @@ pub struct DockConfigPatch {
     pub columns: Option<u32>,
     pub order: Option<Vec<String>>,
     pub opacity: Option<f64>,
-    pub font_scale: Option<f64>,
+    pub ui_scale: Option<f64>,
     pub always_on_top: Option<bool>,
     pub move_lock: Option<bool>,
 }
@@ -574,8 +574,8 @@ impl DockConfigPatch {
         if let Some(opacity) = self.opacity {
             dock.opacity = opacity.clamp(0.2, 1.0);
         }
-        if let Some(scale) = self.font_scale {
-            dock.font_scale = config::normalize_font_scale(scale);
+        if let Some(scale) = self.ui_scale {
+            dock.ui_scale = config::normalize_ui_scale(scale);
         }
         if let Some(always_on_top) = self.always_on_top {
             dock.always_on_top = always_on_top;
@@ -595,7 +595,7 @@ mod settings_patch_tests {
         let mut dock = config::DockConfig {
             layout: "ring-row".to_string(),
             order: vec!["codex".to_string(), "claude".to_string()],
-            font_scale: 1.3,
+            ui_scale: 1.3,
             move_lock: true,
             ..Default::default()
         };
@@ -604,34 +604,36 @@ mod settings_patch_tests {
         assert_eq!(dock.columns, 4);
         assert_eq!(dock.layout, "ring-row");
         assert_eq!(dock.order, ["codex", "claude"]);
-        assert_eq!(dock.font_scale, 1.3);
+        assert_eq!(dock.ui_scale, 1.3);
         assert!(dock.move_lock);
 
-        let patch: DockConfigPatch = serde_json::from_str(r#"{"layout":"unknown","font_scale":2}"#).unwrap();
+        let patch: DockConfigPatch = serde_json::from_str(r#"{"layout":"spark-line","ui_scale":2}"#).unwrap();
         patch.apply_to(&mut dock);
-        assert_eq!(dock.layout, "grid");
-        assert_eq!(dock.font_scale, 1.5);
+        assert_eq!(dock.layout, "spark-line");
+        assert_eq!(dock.columns, 4);
+        assert_eq!(dock.order, ["codex", "claude"]);
+        assert_eq!(dock.ui_scale, 1.5);
     }
 
     #[test]
-    fn settings_patches_keep_font_scales_and_unedited_widget_fields() {
+    fn settings_patches_keep_ui_scales_and_unedited_widget_fields() {
         let mut settings = Settings::default();
-        settings.dock.font_scale = 1.45;
+        settings.dock.ui_scale = 1.45;
         settings.widgets.entry("claude".into()).or_default().move_lock = true;
         for json in [
-            r#"{"widgets":{"claude":{"font_scale":0.7}}}"#,
-            r#"{"widgets":{"claude":{"opacity":0.5},"codex":{"font_scale":1.35}}}"#,
+            r#"{"widgets":{"claude":{"ui_scale":0.7}}}"#,
+            r#"{"widgets":{"claude":{"opacity":0.5},"codex":{"ui_scale":1.35}}}"#,
             r#"{"theme":"dark"}"#,
         ] {
             let patch: SettingsPatch = serde_json::from_str(json).unwrap();
             patch.apply_to(&mut settings);
         }
         let claude = settings.widget("claude");
-        assert_eq!(claude.font_scale, 0.8);
+        assert_eq!(claude.ui_scale, 0.8);
         assert_eq!(claude.opacity, 0.5);
         assert!(claude.move_lock);
-        assert_eq!(settings.widget("codex").font_scale, 1.35);
-        assert_eq!(settings.dock.font_scale, 1.45);
+        assert_eq!(settings.widget("codex").ui_scale, 1.35);
+        assert_eq!(settings.dock.ui_scale, 1.45);
         assert_eq!(settings.theme, "dark");
     }
 }

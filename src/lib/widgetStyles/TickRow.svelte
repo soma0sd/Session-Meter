@@ -38,7 +38,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    min-height: 20px;
+    height: 20px;
     white-space: nowrap;
   }
   .lines {
@@ -46,7 +46,6 @@
     flex-direction: column;
     gap: 3px;
     width: 40px;
-    flex-shrink: 0;
   }
   .line {
     height: 2px;
@@ -65,7 +64,7 @@
   .p {
     min-width: 3.1ch;
     text-align: right;
-    font-size: calc(0.78rem * var(--widget-font-scale, 1));
+    font-size: 0.78rem;
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
@@ -73,7 +72,7 @@
   .s {
     min-width: 3.1ch;
     text-align: right;
-    font-size: calc(0.68rem * var(--widget-font-scale, 1));
+    font-size: 0.68rem;
     font-weight: 700;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
@@ -81,7 +80,7 @@
   .r {
     min-width: 0;
     text-align: left;
-    font-size: calc(0.58rem * var(--widget-font-scale, 1));
+    font-size: 0.58rem;
     font-weight: 400;
     color: rgb(var(--fg-muted));
   }

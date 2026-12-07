@@ -1,10 +1,10 @@
 <script lang="ts">
   import { formatClock } from "../countdown";
+  import { getHistory, type UsageSnapshot } from "../ipc";
   import { shownPct, type WidgetStyleProps } from "./types";
   import InfoGrid from "./InfoGrid.svelte";
 
   // Usage trend of the primary window as a line, with the current values and both reset clocks.
-  // `history` is the primary window's recent series in the displayed unit (oldest first), 0-100.
   // Until two points exist the line is flat at the current value. Detailed adds the info grid.
   let {
     variant,
@@ -16,8 +16,29 @@
     secondaryResetMs,
     primaryLabel,
     secondaryLabel,
-    history = [],
-  }: WidgetStyleProps = $props();
+    historySource,
+  }: WidgetStyleProps & {
+    historySource?: Pick<UsageSnapshot, "service_id" | "fetched_at" | "primary_key">;
+  } = $props();
+
+  let history = $state<number[]>([]);
+  $effect(() => {
+    history = [];
+    if (!historySource) return;
+    const { service_id, fetched_at, primary_key } = historySource;
+    if (!fetched_at) return;
+    const weekly = /weekly|seven_day/.test(primary_key ?? "");
+    const spanMs = weekly ? 7 * 86_400_000 : 5 * 3_600_000;
+    let cancelled = false;
+    void getHistory(weekly ? "7d" : "24h", service_id).then((points) => {
+      if (cancelled) return;
+      const cutoff = Date.now() - spanMs;
+      history = points.flatMap((p) =>
+        Date.parse(p.at) >= cutoff && p.five_hour !== null ? [p.five_hour] : [],
+      );
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  });
 
   const pShown = $derived(shownPct(primaryPct, displayMode));
   const sShown = $derived(shownPct(secondaryPct, displayMode));
@@ -27,7 +48,8 @@
   const PAD = 2;
 
   const series = $derived.by(() => {
-    const pts = history.length >= 2 ? history : [pShown, pShown];
+    const pts = history.length < 2 ? [pShown, pShown]
+      : displayMode === "remaining" ? history : history.map((p) => 100 - p);
     return pts.map((v) => Math.max(0, Math.min(100, v)));
   });
   const coords = $derived(
@@ -97,9 +119,8 @@
     gap: 8px;
   }
   .label {
-    font-size: calc(0.75rem * var(--widget-font-scale, 1));
+    font-size: 0.75rem;
     color: rgb(var(--fg));
-    white-space: var(--widget-label-wrap, nowrap);
   }
   .val {
     font-weight: 700;
@@ -107,7 +128,6 @@
   }
   .val.p {
     color: rgb(var(--m1));
-    font-size: calc(13px * var(--widget-font-scale, 1));
   }
   svg {
     display: block;
@@ -143,19 +163,19 @@
     gap: 4px;
   }
   .p {
-    font-size: calc(0.8rem * var(--widget-font-scale, 1));
+    font-size: 0.8rem;
     font-weight: 800;
     color: rgb(var(--m1));
     font-variant-numeric: tabular-nums;
   }
   .s {
-    font-size: calc(0.68rem * var(--widget-font-scale, 1));
+    font-size: 0.68rem;
     font-weight: 700;
     color: rgb(var(--m2));
     font-variant-numeric: tabular-nums;
   }
   .r {
-    font-size: calc(0.58rem * var(--widget-font-scale, 1));
+    font-size: 0.58rem;
     font-weight: 400;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;

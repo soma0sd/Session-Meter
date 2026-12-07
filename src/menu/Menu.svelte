@@ -17,6 +17,8 @@
     setMoveLock,
     setDockAlwaysOnTop,
     setDockMoveLock,
+    setDockConfig,
+    DOCK_LAYOUTS,
     widgetConfig,
     type Settings,
     type UpdateInfo,
@@ -47,6 +49,9 @@
   );
   const moveLocked = $derived(
     settings === null ? false : isDock ? settings.dock.move_lock : widgetConfig(settings, service).move_lock,
+  );
+  const uiScale = $derived(
+    !settings || widgetLabel === null ? 1 : isDock ? settings.dock.ui_scale : widgetConfig(settings, service).ui_scale,
   );
 
   async function toggleAoT() {
@@ -125,10 +130,10 @@
     }
   }
 
-  async function run(item: Item) {
+  async function run(action: Item["action"]) {
     await hide();
     try {
-      await item.action();
+      await action();
     } catch (e) {
       console.error(e);
     }
@@ -155,11 +160,23 @@
 
 <svelte:window onkeydown={(event) => { if (event.key === "Escape") void hide(); }} />
 <div class="menu-scroll">
-<nav class="menu" bind:this={navEl}>
+<nav class="menu" bind:this={navEl} style:zoom={uiScale}>
   {#if updateInfo?.available}
     <button class="item update" type="button" onclick={doUpdate}>
       {$t("menu.update", { version: updateInfo.version })}
     </button>
+    <div class="sep"></div>
+  {/if}
+  {#if isDock && settings}
+    <div class="layouts" role="group" aria-label={$t("dock.layout.title")}>
+      {#each DOCK_LAYOUTS as layout (layout)}
+        {@const selected = (settings.dock.layout ?? "grid") === layout}
+        <button class="item" class:on={selected} type="button" aria-pressed={selected}
+          onclick={() => void run(() => setDockConfig({ layout }))}>
+          {$t(`dock.layout.${layout}`)}
+        </button>
+      {/each}
+    </div>
     <div class="sep"></div>
   {/if}
   {#if widgetLabel !== null}
@@ -172,7 +189,7 @@
     <div class="sep"></div>
   {/if}
   {#each items as item (item.key)}
-    <button class="item" type="button" onclick={() => run(item)}>
+    <button class="item" type="button" onclick={() => run(item.action)}>
       {$t(item.label)}
     </button>
   {/each}
@@ -191,9 +208,11 @@
     padding: 3px;
     overflow: auto;
   }
-  .menu {
+  .menu, .layouts {
     display: flex;
     flex-direction: column;
+  }
+  .menu {
     padding: 5px;
     background: rgb(var(--panel));
     color: rgb(var(--fg));

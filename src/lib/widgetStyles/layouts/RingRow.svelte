@@ -98,17 +98,16 @@
     inset: 0;
     display: grid;
     place-items: center;
-    /* The inner ring has only 12px of space for the readout. */
-    font-size: min(calc(0.56rem * var(--widget-font-scale, 1)), 0.59rem);
+    font-size: 0.6rem;
     font-weight: 800;
     color: rgb(var(--fg));
     font-variant-numeric: tabular-nums;
   }
   .num.full {
-    font-size: min(calc(0.56rem * var(--widget-font-scale, 1)), 0.42rem);
+    font-size: 0.37rem;
   }
   .rs {
-    font-size: calc(0.56rem * var(--widget-font-scale, 1));
+    font-size: 0.56rem;
     color: rgb(var(--fg-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
