@@ -1,14 +1,15 @@
 mod antigravity;
 mod api;
-mod auth;
+mod claude;
+mod cli;
 mod commands;
 mod config;
 mod codex;
-mod codex_helper;
 mod dock;
 mod error;
 mod gemini;
 mod gemini_helper;
+mod grok;
 mod history;
 mod i18n;
 mod icon;
@@ -49,8 +50,7 @@ pub fn run() {
     // main app. Run the bare tao+wry helper and exit without building the full app.
     if let Ok(mode) = std::env::var("SM_GEMINI_MODE") {
         // The Firefox UA used only by the Gemini helper cannot send Chromium client hints.
-        // Set this process-wide WebView2 option only in that helper, never in the main process
-        // or the Codex helper, which both use the normal WebView2 browser identity.
+        // Scope the WebView2 option to the Gemini helper.
         #[cfg(windows)]
         std::env::set_var(
             "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
@@ -58,13 +58,6 @@ pub fn run() {
              --disable-blink-features=AutomationControlled",
         );
         gemini_helper::run(&mode);
-        return;
-    }
-
-    // Codex uses the same disposable-process pattern, but retains WebView2's normal user agent
-    // and Client Hints so chatgpt.com receives a coherent Chromium browser identity.
-    if let Ok(mode) = std::env::var("SM_CODEX_MODE") {
-        codex_helper::run(&mode);
         return;
     }
 
@@ -95,6 +88,10 @@ pub fn run() {
             // One-time: migrate the renamed Antigravity->Gemini service's persisted files
             // (session, history, window position) before anything reads them.
             config::migrate_service_rename(&handle);
+            if let Ok(dir) = handle.path().app_data_dir() {
+                cli::set_working_dir(dir);
+            }
+            config::migrate_cli_sessions(&handle);
             let settings = config::load(&handle);
             app.manage(AppState::new(settings));
 
@@ -115,22 +112,6 @@ pub fn run() {
             // Always show the desktop widget on startup (including first run, before
             // sign-in), so it is visible immediately. always_on_top defaults to true.
             windows::show_widget(&handle);
-
-            // First-run onboarding: if there's no saved Claude session, also open Settings and
-            // the claude.ai login window so the user can sign in.
-            if matches!(config::read_cookie(&handle, service::CLAUDE), Ok(None)) {
-                if let Some(win) = handle.get_webview_window("settings") {
-                    let _ = win.show();
-                    let _ = win.set_focus();
-                }
-                // Defer login-window creation to the event loop: building an
-                // external-URL webview during setup() fails silently on Windows, so we
-                // queue it (same path as the open_login_window command, which works).
-                let h = handle.clone();
-                let _ = handle.run_on_main_thread(move || {
-                    windows::create_login_window(&h, service::CLAUDE)
-                });
-            }
 
             // Poll immediately on start, then every refresh_interval_min.
             poller::start(&handle);
@@ -178,13 +159,6 @@ pub fn run() {
                 api.prevent_close();
                 let _ = window.hide();
             }
-            // Login: hide instead of destroy so an in-flight cookies_for_url poll on the
-            // UI thread cannot deadlock with webview teardown; also stop the watcher.
-            WindowEvent::CloseRequested { api, .. } if window.label() == "login" => {
-                api.prevent_close();
-                auth::cancel_capture_watch(window.app_handle());
-                let _ = window.hide();
-            }
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
@@ -203,8 +177,7 @@ pub fn run() {
             commands::get_changelog,
             commands::get_session_status,
             commands::get_services_status,
-            commands::open_login_window,
-            commands::capture_session,
+            commands::sign_in,
             commands::clear_session,
             commands::open_settings_window,
             commands::open_stats_window,

@@ -2,6 +2,7 @@
   import { formatClock } from "../../countdown";
   import type { UsageSnapshot } from "../../ipc";
   import ServiceIcon from "../ServiceIcon.svelte";
+  import UsageStatus from "../../UsageStatus.svelte";
   import { shownPct, type DisplayMode } from "../types";
   import { toUnits } from "./pairs";
 
@@ -54,6 +55,8 @@
         {#if u.secondary}
           <span class="rs s">{formatClock(resetMs(u.secondary.resetsAt))}</span>
         {/if}
+      {:else if u.status && u.status !== "ok"}
+        <div class="status"><UsageStatus service={u.service} status={u.status} /></div>
       {/if}
     </div>
   {/each}
@@ -73,6 +76,7 @@
     align-items: center;
     gap: 1px;
   }
+  .status { font-size: 0.7rem; }
   .ring {
     position: relative;
     width: 28px;

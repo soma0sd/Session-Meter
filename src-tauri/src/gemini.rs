@@ -176,7 +176,6 @@ fn build_snapshot(json: &str) -> Result<UsageSnapshot, AppError> {
         },
         fetched_at: now_iso(),
         status: "ok".to_string(),
-        antigravity_source: None,
     })
 }
 
@@ -227,9 +226,7 @@ pub fn start_login(app: &AppHandle) {
             );
         }
         tauri::async_runtime::spawn(async move {
-            if let Some(client) = app.try_state::<crate::state::AppState>().map(|s| s.client.clone()) {
-                let _ = crate::service::refresh(&app, GEMINI, &client).await;
-            }
+            let _ = crate::service::refresh(&app, GEMINI).await;
         });
     });
 }

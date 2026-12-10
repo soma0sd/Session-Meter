@@ -47,31 +47,6 @@ impl Default for TrayMenu {
     }
 }
 
-/// Safety net: if the login page has not left `about:blank` within 2s (webview stuck /
-/// blank / unresponsive), cancel the capture watcher and close the window so the user is
-/// never left staring at a blank login window that cannot be dismissed.
-fn spawn_login_blank_guard(app: &AppHandle, generation: u64) {
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(2)).await;
-        if !crate::auth::capture_is_current(&app, generation) {
-            return;
-        }
-        let Some(win) = app.get_webview_window("login") else {
-            return;
-        };
-        let blank = win
-            .url()
-            .map(|u| u.scheme() == "about" || u.as_str() == "about:blank")
-            .unwrap_or(true);
-        if blank {
-            eprintln!("[cg] login page blank after 2s; auto-closing");
-            crate::auth::cancel_capture_watch(&app);
-            let _ = win.hide();
-        }
-    });
-}
-
 pub fn show_and_focus(app: &AppHandle, label: &str) {
     if let Some(win) = app.get_webview_window(label) {
         let _ = win.unminimize();
@@ -95,77 +70,6 @@ pub fn show_and_focus(app: &AppHandle, label: &str) {
 
 pub fn open_settings(app: &AppHandle) {
     show_and_focus(app, "settings");
-}
-
-/// Popups the Claude login page may open: the sign-in providers it offers, and the blank
-/// window some of their scripts create before navigating it.
-fn is_login_popup(url: &tauri::Url) -> bool {
-    match url.scheme() {
-        "about" => url.as_str() == "about:blank",
-        "https" => matches!(
-            url.host_str(),
-            Some("accounts.google.com" | "appleid.apple.com" | "claude.ai")
-        ),
-        _ => false,
-    }
-}
-
-/// Create (or focus) Claude's browser-login window. Must run on the main thread.
-/// Codex and Gemini use isolated helper processes instead of this shared webview.
-pub fn create_login_window(app: &AppHandle, service: &str) {
-    let (login_url, title) = match service {
-        crate::service::CLAUDE => ("https://claude.ai/login", "Sign in to Claude"),
-        other => {
-            eprintln!("[cg] unsupported browser login service: {other}");
-            return;
-        }
-    };
-    let url: tauri::Url = match login_url.parse() {
-        Ok(u) => u,
-        Err(e) => {
-            eprintln!("[cg] login url parse error: {e}");
-            return;
-        }
-    };
-    // Reuse an existing (possibly hidden-on-close) login window: re-navigate so it
-    // shows the live login page, then show + re-arm the capture watcher.
-    if let Some(win) = app.get_webview_window("login") {
-        crate::auth::cancel_capture_watch(app);
-        let _ = win.navigate(url);
-        let _ = win.set_title(title);
-        let _ = win.show();
-        let _ = win.set_focus();
-        if let Some(generation) = crate::auth::spawn_capture_watch(app.clone(), service.to_string()) {
-            spawn_login_blank_guard(app, generation);
-        }
-        return;
-    }
-    match tauri::WebviewWindowBuilder::new(app, "login", tauri::WebviewUrl::External(url.clone()))
-        .title(title)
-        .inner_size(480.0, 760.0)
-        .center()
-        // The webview blocks every popup unless a handler allows it, which breaks
-        // "Continue with Google": that flow signs in through a window.open popup.
-        .on_new_window(|url, _features| {
-            if is_login_popup(&url) {
-                tauri::webview::NewWindowResponse::Allow
-            } else {
-                tauri::webview::NewWindowResponse::Deny
-            }
-        })
-        .build()
-    {
-        Ok(win) => {
-            eprintln!("[cg] login window created");
-            // Packaged builds can leave an External window at about:blank; force the
-            // navigation explicitly so the external login page actually loads (otherwise blank).
-            let _ = win.navigate(url);
-            if let Some(generation) = crate::auth::spawn_capture_watch(app.clone(), service.to_string()) {
-                spawn_login_blank_guard(app, generation);
-            }
-        }
-        Err(e) => eprintln!("[cg] login window build error: {e}"),
-    }
 }
 
 pub fn open_stats(app: &AppHandle) {
@@ -208,20 +112,13 @@ pub fn is_widget_window(label: &str) -> bool {
     label == DOCK_LABEL || service_from_widget_label(label).is_some()
 }
 
-/// Services that should have a widget at all: every logged-in service. Claude is the one
-/// exception in the other direction: while nothing at all is signed in it still gets a widget
-/// (the first-run sign-in prompt), but once another service is signed in a signed-out Claude
-/// no longer keeps a widget. Whether a given one gets its own window or a cell in the docked
-/// window is decided per service in `reconcile_widget_visibility`.
+/// Available services keep their widgets visible when CLI sign-in is required.
 fn widget_services(app: &AppHandle) -> Vec<String> {
-    let v = crate::service::logged_in(app);
-    if v.is_empty() {
-        vec!["claude".to_string()]
-    } else {
-        v
-    }
+    crate::service::all().iter()
+        .filter(|id| crate::service::has_widget(app, id))
+        .map(|id| id.to_string())
+        .collect()
 }
-
 /// Apply a widget window's layering: always-on-top, and taskbar presence as its inverse. A
 /// widget that no longer floats above everything is an ordinary window the user may need to
 /// find again once something covers it, so it gets a taskbar button (and an Alt+Tab entry);
@@ -621,7 +518,54 @@ pub fn toggle_widget(app: &AppHandle) {
 /// window that drifted (off-screen, or hidden when it should show), and hides the runtime
 /// widget of a service that signed out. Called on startup, after every visibility/docking
 /// change, and each poll cycle as a watchdog. Must run on the main thread (creates windows).
+/// Coalesces re-entrant `reconcile_widget_visibility` calls. Building a WebView2 window on the
+/// main thread pumps messages, so a `run_on_main_thread` closure queued by the poller or a
+/// service refresh can run INSIDE an outer reconcile that is still creating a window. The
+/// nested call would then create the same label a second time and wedge the main thread.
+/// A nested call only marks the gate dirty; the outer call re-runs once it has finished.
+#[derive(Default)]
+struct ReconcileGate {
+    running: std::sync::atomic::AtomicBool,
+    dirty: std::sync::atomic::AtomicBool,
+}
+
+impl ReconcileGate {
+    /// Run `pass` unless a pass is already in progress; in that case request another pass from
+    /// the running one and return. Returns the number of passes this call executed.
+    fn run(&self, mut pass: impl FnMut()) -> usize {
+        use std::sync::atomic::Ordering::SeqCst;
+        if self.running.swap(true, SeqCst) {
+            self.dirty.store(true, SeqCst);
+            return 0;
+        }
+        struct Reset<'a>(&'a ReconcileGate);
+        impl Drop for Reset<'_> {
+            fn drop(&mut self) {
+                self.0.running.store(false, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        let _reset = Reset(self);
+        let mut passes = 0;
+        loop {
+            self.dirty.store(false, SeqCst);
+            pass();
+            passes += 1;
+            if !self.dirty.load(SeqCst) || passes >= 5 {
+                return passes;
+            }
+        }
+    }
+}
+
+static RECONCILE_GATE: std::sync::OnceLock<ReconcileGate> = std::sync::OnceLock::new();
+
 pub fn reconcile_widget_visibility(app: &AppHandle) {
+    RECONCILE_GATE
+        .get_or_init(ReconcileGate::default)
+        .run(|| reconcile_widget_visibility_pass(app));
+}
+
+fn reconcile_widget_visibility_pass(app: &AppHandle) {
     let active = widget_services(app);
     for &svc in crate::service::all() {
         if !active.iter().any(|id| id == svc) {
@@ -851,3 +795,30 @@ fn force_foreground(win: &tauri::WebviewWindow) {
 
 #[cfg(not(windows))]
 fn force_foreground(_win: &tauri::WebviewWindow) {}
+
+#[cfg(test)]
+mod reconcile_gate_tests {
+    use super::ReconcileGate;
+    use std::cell::Cell;
+
+    #[test]
+    fn nested_call_is_deferred_not_reentered() {
+        let gate = ReconcileGate::default();
+        let depth = Cell::new(0);
+        let max_depth = Cell::new(0);
+        let calls = Cell::new(0);
+        let passes = gate.run(|| {
+            depth.set(depth.get() + 1);
+            max_depth.set(max_depth.get().max(depth.get()));
+            calls.set(calls.get() + 1);
+            if calls.get() == 1 {
+                // A queued reconcile arrives while the first pass is still creating a window.
+                assert_eq!(gate.run(|| panic!("must not re-enter")), 0);
+            }
+            depth.set(depth.get() - 1);
+        });
+        assert_eq!(passes, 2);
+        assert_eq!(max_depth.get(), 1);
+        assert_eq!(gate.run(|| {}), 1);
+    }
+}

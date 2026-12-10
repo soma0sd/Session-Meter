@@ -1,9 +1,4 @@
-//! Settings persistence and the session secret.
-//! Settings persist via direct atomic file writes (NOT tauri-plugin-store): see
-//! `write_json_atomic`. The claude.ai cookie is a credential, kept in a dedicated per-user
-//! file (`session.dat`, see SESSION_FILE below), separate from the settings files.
-//! On Windows the file is encrypted at rest with DPAPI (per-user scope); on other
-//! platforms it is a user-scoped plaintext file. See the SESSION_FILE comment.
+//! Atomic settings persistence and the Gemini WebView2 session marker.
 
 use std::collections::HashMap;
 use std::fs;
@@ -24,12 +19,7 @@ use crate::error::AppError;
 const SETTINGS_FILE: &str = "settings.json";
 const WINDOW_FILE: &str = "window.json";
 
-// Each service's session credential is stored as a file in the per-user app data dir. The
-// OS keyring (Windows Credential Manager) caps a credential blob at ~2560 bytes, which the
-// full claude.ai cookie string (Cloudflare + session cookies) exceeds, so keyring is
-// unusable. On Windows the bytes are encrypted at rest with DPAPI (per-user scope); on
-// other platforms the file is user-scoped plaintext (best-effort). Claude keeps the legacy
-// `session.dat` filename so existing sessions survive the multi-service upgrade (no re-login).
+// Keep the legacy filenames so migration can find the old files.
 fn session_file(service: &str) -> String {
     if service == "claude" {
         "session.dat".to_string()
@@ -542,6 +532,53 @@ pub fn migrate_service_rename(app: &AppHandle) {
     }
 }
 
+/// Remove only app-managed artifacts left by the retired browser sessions.
+pub fn migrate_cli_sessions(app: &AppHandle) {
+    if let Some(dir) = data_dir(app) {
+        remove_legacy_session_files(&dir);
+    }
+    if let Ok(entries) = fs::read_dir(std::env::temp_dir()) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_str().is_some_and(is_codex_helper_profile) {
+                remove_legacy_profile(&entry.path());
+            }
+        }
+    }
+}
+
+fn remove_legacy_session_files(dir: &Path) {
+    for service in [crate::service::CLAUDE, crate::service::CODEX, crate::service::GROK] {
+        let session = session_file(service);
+        for name in [format!("{session}.invalid"), session, invalid_session_file(service)] {
+            let _ = remove_file_if_exists(&dir.join(name));
+        }
+    }
+    remove_legacy_profile(&dir.join("grok_profile"));
+}
+
+fn is_codex_helper_profile(name: &str) -> bool {
+    name.strip_prefix("sessionmeter-codex-login-")
+        .and_then(|suffix| suffix.split_once('-'))
+        .is_some_and(|(pid, nonce)| pid.parse::<u32>().is_ok() && nonce.parse::<u128>().is_ok())
+}
+
+fn remove_legacy_profile(path: &Path) {
+    // Do not traverse symlinks or junctions in a temporary directory.
+    if fs::symlink_metadata(path).is_ok_and(|meta| {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+            if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                return false;
+            }
+        }
+        meta.file_type().is_dir()
+    }) {
+        let _ = fs::remove_dir_all(path);
+    }
+}
+
 fn rename_if_needed(from: &Path, to: &Path) {
     if from.exists() && !to.exists() {
         let _ = fs::rename(from, to);
@@ -568,16 +605,10 @@ pub fn session_lock() -> MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-/// Track replacements even when a new login returns the same cookie bytes.
-pub fn session_revision(service: &str) -> &'static AtomicU64 {
-    static CLAUDE: AtomicU64 = AtomicU64::new(0);
-    static CODEX: AtomicU64 = AtomicU64::new(0);
+/// Track Gemini sign-ins even when the marker bytes are identical.
+pub fn session_revision() -> &'static AtomicU64 {
     static GEMINI: AtomicU64 = AtomicU64::new(0);
-    match service {
-        crate::service::CODEX => &CODEX,
-        crate::service::GEMINI => &GEMINI,
-        _ => &CLAUDE,
-    }
+    &GEMINI
 }
 
 fn session_path(app: &AppHandle, service: &str) -> Option<PathBuf> {
@@ -613,7 +644,7 @@ pub fn save_cookie(app: &AppHandle, service: &str, cookie: &str) -> Result<(), A
         session_path(app, service).ok_or_else(|| AppError::Other("no app data dir".to_string()))?;
     let bytes = encrypt_secret(cookie.as_bytes())?;
     write_atomic(&path, &bytes)?;
-    session_revision(service).fetch_add(1, Ordering::Relaxed);
+    session_revision().fetch_add(1, Ordering::Relaxed);
     // Do this last: an interruption while storing the new cookie remains fail-closed because
     // `load_cookie` keeps honoring the invalid-session marker until the replacement is complete.
     clear_invalid_session_marker(app, service)
@@ -657,7 +688,7 @@ pub fn clear_cookie(app: &AppHandle, service: &str) -> Result<(), AppError> {
     let path =
         session_path(app, service).ok_or_else(|| AppError::Other("no app data dir".to_string()))?;
     remove_file_if_exists(&path)?;
-    session_revision(service).fetch_add(1, Ordering::Relaxed);
+    session_revision().fetch_add(1, Ordering::Relaxed);
     Ok(())
 }
 
@@ -848,9 +879,38 @@ mod settings_tests {
         assert_eq!(session_file(crate::service::CLAUDE), "session.dat");
         assert_eq!(session_file(crate::service::CODEX), "session.codex.dat");
         assert_eq!(session_file(crate::service::GEMINI), "session.gemini.dat");
+        assert_eq!(session_file(crate::service::GROK), "session.grok.dat");
         assert_eq!(invalid_session_file(crate::service::CLAUDE), "session.invalid");
         assert_eq!(invalid_session_file(crate::service::CODEX), "session.codex.invalid");
         assert_eq!(invalid_session_file(crate::service::GEMINI), "session.gemini.invalid");
+        assert_eq!(invalid_session_file(crate::service::GROK), "session.grok.invalid");
+    }
+
+    #[test]
+    fn cli_migration_removes_only_retired_session_artifacts() {
+        let root = std::env::temp_dir().join(format!("sessionmeter-migration-test-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let obsolete = ["session.dat", "session.codex.dat", "session.grok.dat", "session.invalid",
+            "session.dat.invalid", "session.codex.invalid", "session.grok.invalid"];
+        let retained = ["session.gemini.dat", "session.gemini.invalid", "settings.json", "history.grok.jsonl"];
+        for name in obsolete.into_iter().chain(retained) {
+            fs::write(root.join(name), b"fixture").unwrap();
+        }
+        let profile = root.join("grok_profile");
+        fs::create_dir(&profile).unwrap();
+        fs::write(profile.join("profile-fixture"), b"fixture").unwrap();
+        remove_legacy_session_files(&root);
+        remove_legacy_session_files(&root);
+        assert!(!profile.exists());
+        assert!(obsolete.into_iter().all(|name| !root.join(name).exists()));
+        for name in retained {
+            let path = root.join(name);
+            assert_eq!(fs::read(&path).unwrap(), b"fixture");
+            fs::remove_file(path).unwrap();
+        }
+        fs::remove_dir(&root).unwrap();
+        assert!(is_codex_helper_profile("sessionmeter-codex-login-160-1796896246000000000"));
+        assert!(!is_codex_helper_profile("sessionmeter-codex-login-archive"));
     }
 
     #[test]

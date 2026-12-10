@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.3.0] - 2026-12-10
+
+### Added
+
+- Added usage tracking for Grok. Query usage and the reset time are read from the Grok CLI and shown in widgets and statistics. The reset time is estimated from the rolling quota window.
+
+### Changed
+
+- Claude, Codex, and Antigravity usage is now read from each service's CLI (`claude`, `codex`, `agy`). The web sign-in windows and cookie or session storage for these services were removed, so the installed CLI and a CLI sign-in are required. When a sign-in is needed, the "Open CLI sign-in" button runs each CLI's own login command. Gemini is unchanged.
+
 ## [2.2.1] - 2026-12-07
 
 ### Fixed

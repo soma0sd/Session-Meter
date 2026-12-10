@@ -9,7 +9,6 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::api::UsageSnapshot;
-use crate::auth;
 use crate::config::{self, Settings};
 use crate::state::AppState;
 use crate::{tray, windows};
@@ -21,13 +20,13 @@ pub struct SessionStatus {
     pub email: String,
 }
 
-/// Per-service login status + identity, for the settings account list and the stats/style
-/// windows (which show only logged-in services).
+/// Account status, identity and widget availability for each service.
 #[derive(Serialize)]
 pub struct ServiceStatus {
     pub id: String,
     pub name: String,
     pub logged_in: bool,
+    pub widget_available: bool,
     pub org_name: String,
     pub email: String,
     /// Plan / subscription (e.g. "Claude Ultra", "Gemini Pro"), from the last usage snapshot.
@@ -36,8 +35,6 @@ pub struct ServiceStatus {
     /// before the first poll completes. `logged_in` is meaningless for a login-less service
     /// like Antigravity (always true); this is what the Settings account row shows instead.
     pub live_status: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub antigravity_source: Option<crate::api::AntigravitySource>,
 }
 
 #[tauri::command]
@@ -49,11 +46,10 @@ pub fn get_usage(state: State<'_, AppState>, service: Option<String>) -> Option<
 #[tauri::command]
 pub async fn refresh_now(
     app: AppHandle,
-    state: State<'_, AppState>,
     service: Option<String>,
 ) -> Result<UsageSnapshot, String> {
     let service = crate::service::normalize(service.as_deref());
-    crate::service::refresh(&app, &service, &state.client)
+    crate::service::refresh(&app, &service)
         .await
         .map_err(|e| e.to_string())
 }
@@ -255,7 +251,7 @@ pub async fn get_changelog(state: State<'_, AppState>, locale: String) -> Result
     };
     let url = format!("https://raw.githubusercontent.com/soma0sd/Session-Meter/main/{file}");
     let resp = state
-        .client
+        .news_client
         .get(&url)
         .send()
         .await
@@ -314,7 +310,6 @@ fn collect_services_status(app: &AppHandle) -> Vec<ServiceStatus> {
                         s.account_email.clone(),
                         s.subscription.clone(),
                         s.status.clone(),
-                        s.antigravity_source,
                     ),
                 )
             })
@@ -324,12 +319,10 @@ fn collect_services_status(app: &AppHandle) -> Vec<ServiceStatus> {
         .iter()
         .map(|&id| {
             let logged_in = crate::service::has_session(app, id);
-            let (snap_org, snap_email, subscription, live_status, antigravity_source) =
+            let (snap_org, snap_email, subscription, live_status) =
                 snap_info.get(id).cloned().unwrap_or_default();
-            // Claude's identity is persisted in settings (captured on login). Other services
-            // (Gemini) carry theirs on the snapshot: the email is best-effort from the sign-in
-            // scrape, organization_name is the service label. The plan/subscription comes from the
-            // snapshot for both, so the settings account row can show account + subscription.
+            // Claude's identity comes from settings. Other services report account details on
+            // their snapshots, which also supply the subscription for every service.
             let (org_name, email) = if id == crate::service::CLAUDE {
                 let s = state.settings.lock().unwrap();
                 (s.org_name.clone(), s.account_email.clone())
@@ -340,88 +333,42 @@ fn collect_services_status(app: &AppHandle) -> Vec<ServiceStatus> {
                 id: id.to_string(),
                 name: crate::service::display_name(id).to_string(),
                 logged_in,
+                widget_available: crate::service::has_widget(app, id),
                 org_name,
                 email,
                 subscription,
                 live_status,
-                antigravity_source,
             }
         })
         .collect()
 }
 
-/// Open the login window for a service. Gemini and Codex run in an isolated helper process;
-/// Claude uses the shared main-process browser window. Antigravity has no login.
 #[tauri::command]
-pub fn open_login_window(app: AppHandle, service: Option<String>) -> Result<(), String> {
+pub async fn sign_in(app: AppHandle, service: Option<String>) -> Result<(), String> {
     let service = crate::service::normalize(service.as_deref());
-    // Gemini and Codex sign in via a separate helper process so a wedged external page cannot
-    // block the main application's shared WebView2 UI thread.
     if service == crate::service::GEMINI {
         crate::gemini::start_login(&app);
         return Ok(());
     }
-    if service == crate::service::CODEX {
-        crate::codex::start_login(&app);
-        return Ok(());
-    }
-    // One browser-login capture may run at a time. Keep the visible page and its watcher intact
-    // rather than re-navigating it to another provider mid-capture.
-    if let Some(win) = app.get_webview_window("login") {
-        if matches!(win.is_visible(), Ok(true)) {
-            let _ = win.set_focus();
-            return Ok(());
-        }
-    }
-    // Claude reuses a hidden-on-close webview only after its previous watcher has been cancelled
-    // by the close event.
-    let app2 = app.clone();
-    app.run_on_main_thread(move || windows::create_login_window(&app2, &service))
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub async fn capture_session(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    service: Option<String>,
-) -> Result<SessionStatus, String> {
-    let service = crate::service::normalize(service.as_deref());
-    if service == crate::service::CODEX {
-        return Err("Codex sign-in is captured by the isolated login helper".to_string());
-    }
-    let generation = state.login_capture_generation.load(std::sync::atomic::Ordering::SeqCst);
-    let snapshot = auth::validate_capture(&app, &service, &state.client, generation)
-        .await
-        .map_err(|error| error.to_string())?;
-    let org_name = snapshot.organization_name;
-    let email = snapshot.account_email;
-    Ok(SessionStatus {
-        logged_in: true,
-        org_name,
-        email,
+    crate::service::run_cli_login(&app, &service).await.map_err(|error| {
+        match error {
+            crate::error::AppError::NotInstalled => "not_installed",
+            _ => "login_failed",
+        }.to_string()
     })
 }
 
 #[tauri::command]
-pub fn clear_session(
-    app: AppHandle,
-    _state: State<'_, AppState>,
-    service: Option<String>,
-) -> Result<(), String> {
-    let service = crate::service::normalize(service.as_deref());
-    if service == crate::service::CODEX {
-        return crate::codex::clear_session(&app).map_err(|error| error.to_string());
+pub fn clear_session(app: AppHandle, service: Option<String>) -> Result<(), String> {
+    if service.as_deref() != Some(crate::service::GEMINI) {
+        return Err("Only Gemini has an app-managed session".into());
     }
+    let service = crate::service::GEMINI;
     {
         let _session = config::session_lock();
-        if service == crate::service::CLAUDE {
-            auth::cancel_capture_watch(&app);
-        } else if service == crate::service::GEMINI {
-            crate::gemini::cancel_login();
-        }
-        config::clear_cookie(&app, &service).map_err(|e| e.to_string())?;
-        crate::usage::mark_status(&app, &service, "not_logged_in");
+        crate::gemini::cancel_login();
+        config::clear_cookie(&app, service).map_err(|e| e.to_string())?;
+        crate::usage::mark_status(&app, service, "not_logged_in");
         let _ = app.emit(
             "session://changed",
             serde_json::json!({ "service": service, "logged_in": false, "org_name": "", "email": "" }),
@@ -430,7 +377,6 @@ pub fn clear_session(
     windows::reconcile_widget_visibility(&app);
     Ok(())
 }
-
 // --- window control ---
 
 #[tauri::command]

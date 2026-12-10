@@ -45,3 +45,9 @@ MPL-2.0 구성 요소를 수정하거나 재배포할 때는 해당 라이선스
 준수해야 합니다. 배포본에는 `LICENSE`, 이 문서 및 번들 폰트의 OFL 전문을 포함합니다. 의존성 그래프가
 변경되는 릴리스에서는 `cargo about`(Rust) 또는 `license-checker`(npm)로 패키지별 통합 고지를 다시
 생성·검토해야 합니다.
+
+## 외부 프로그램(번들하지 않음)
+
+Claude·Codex·Grok·Antigravity 사용량을 조회할 때 SessionMeter는 사용자가 PC에 직접 설치한 각 서비스의 CLI(`claude`,
+`codex`, `grok`, `agy`)를 하위 프로세스로 실행합니다. 이 CLI들은 SessionMeter의 의존성이 아니며 배포본에 포함·재배포되지
+않습니다. 각 CLI의 라이선스와 이용약관은 해당 제공자와 사용자 사이에 적용됩니다.

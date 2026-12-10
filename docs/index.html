@@ -6,7 +6,7 @@
     <title>SessionMeter - 사용 설명서</title>
     <meta
       name="description"
-      content="SessionMeter 사용 설명서 - Claude·Codex(ChatGPT)·Gemini·Antigravity IDE 사용량을 관리하는 데스크톱 앱"
+      content="SessionMeter 사용 설명서 - Claude·Codex(ChatGPT)·Gemini·Antigravity IDE·Grok 사용량을 관리하는 데스크톱 앱"
     />
     <link rel="icon" type="image/png" href="favicon.png" />
     <style>
@@ -192,7 +192,7 @@
   <body>
     <header>
       <h1>SessionMeter</h1>
-      <p>Claude · Codex(ChatGPT) · Gemini · Antigravity IDE 사용량 관리 데스크톱 앱 · 사용 설명서</p>
+      <p>Claude · Codex(ChatGPT) · Gemini · Antigravity IDE · Grok 사용량 관리 데스크톱 앱 · 사용 설명서</p>
       <p class="header-links">
         <a href="https://apps.microsoft.com/detail/9PC2WL8QS4W0"><strong>Microsoft Store에서 무료 설치</strong></a>
         <a href="#install">설치 및 업데이트 안내</a>
@@ -221,24 +221,26 @@
         <section id="intro">
           <h2>소개</h2>
           <p>
-            SessionMeter는 <b>Claude</b>, <b>Codex(ChatGPT 구독)</b>, <b>Gemini</b>, <b>Antigravity IDE</b>의
+            SessionMeter는 <b>Claude</b>, <b>Codex(ChatGPT 구독)</b>, <b>Gemini</b>, <b>Antigravity IDE</b>, <b>Grok</b>의
             사용량을 시스템 트레이 아이콘, 데스크톱 위젯, 통계 창으로 보여 주는 데스크톱 애플리케이션입니다.
-            로그인한 (또는 연동된) 서비스마다 제공되는 5시간·주간 등의 남은 사용량과 초기화까지 남은 시간을 한눈에
+            연결된 서비스(설치된 CLI 또는 Gemini 로그인)마다 제공되는 5시간·주간 등의 남은 사용량과 초기화까지 남은 시간을 한눈에
             확인할 수 있습니다. Tauri v2로 제작된 오픈소스(MIT) 프로그램입니다.
           </p>
           <div class="warn">
-            <b>비공식 도구이며 이용약관에 유의해야 합니다.</b> Claude·Codex·Gemini는 로그인된 본인 세션을
-            이용해 각 서비스의 사용량 페이지와 동일한 데이터를 가져오는 방식입니다. 공식/공개 API가
-            아니며 해당 서비스의 API 키를 사용하지 않습니다. 각 서비스의 약관은 봇·스크립트 등 자동
-            수단의 접근을 제한하므로 이 방식은 약관에 어긋날 수 있고 계정 제재 위험이 있습니다. 반드시
-            <a href="https://www.anthropic.com/legal/consumer-terms">Anthropic 약관</a>과
+            <b>비공식 도구이며 이용약관에 유의해야 합니다.</b> Claude·Codex·Grok·Antigravity의 사용량은 본인 PC에 설치된
+            각 서비스의 CLI(<code>claude</code>·<code>codex</code>·<code>grok</code>·<code>agy</code>)를 SessionMeter가
+            하위 프로세스로 실행해 그 출력만 읽어 표시합니다. 이 서비스들의 쿠키·세션·OAuth 토큰·API 키는 읽거나 저장하지
+            않으며, 인증과 서버 통신은 각 CLI가 처리합니다. 다만 CLI의 출력 형식과 실험적 인터페이스는 공개 계약이
+            아니므로 CLI 업데이트에 따라 조회가 실패하거나 수치가 달라질 수 있고, 각 서비스의 이용약관은 CLI를 통한 자동·반복
+            실행에도 적용될 수 있습니다. 반드시
+            <a href="https://www.anthropic.com/legal/consumer-terms">Anthropic 약관</a>,
             <a href="https://openai.com/policies/terms-of-use/">OpenAI 이용약관</a>,
-            <a href="https://policies.google.com/terms">Google 약관</a>을 확인하고 본인 책임으로
-            사용하십시오. Antigravity IDE는 원격 웹 페이지가 아니라 <b>본인 PC에서 실행 중인 IDE가
-            제공하는 로컬(loopback) API</b>를 사용하므로 원격 웹 서비스와 위험 성격이 다르지만, 문서화되지
-            않은 인터페이스이므로 IDE 업데이트에 따라 동작이 바뀌거나 중단될 수 있습니다. 본 프로그램은
-            Anthropic·OpenAI·Google·Antigravity IDE 개발사와 무관하며, "Claude"는 Anthropic, PBC의,
-            "Codex"와 "ChatGPT"는 OpenAI의, "Gemini"는 Google LLC의, "Antigravity"는 해당 개발사의
+            <a href="https://x.ai/legal/terms-of-service">Grok 이용약관</a>,
+            <a href="https://antigravity.google/terms">Antigravity 약관</a>을 확인하고 본인 책임으로 사용하십시오.
+            <b>Gemini 구독은 공식 API가 없어</b> gemini.google.com의 사용량 표시를 로그인 창에서 읽어 오는 방식이므로 더
+            비공식적이며, <a href="https://policies.google.com/terms">Google 약관</a>에 어긋날 수 있고 계정 제재 위험이
+            있습니다. 본 프로그램은 Anthropic·OpenAI·Google·xAI와 무관하며, "Claude"는 Anthropic, PBC의,
+            "Codex"와 "ChatGPT"는 OpenAI의, "Gemini"는 Google LLC의, "Grok"은 xAI의, "Antigravity"는 해당 개발사의
             상표입니다.
           </div>
         </section>
@@ -257,7 +259,7 @@
           <p>
             <a href="https://github.com/soma0sd/Session-Meter/releases/latest">최신 릴리스</a>의 Assets에서
             <code>SessionMeter_x.y.z_x64-setup.exe</code>를 내려받아 실행합니다. 같은 배포 경로에서 업데이트하면
-            설정과 로그인 세션이 유지됩니다.
+            설정이 유지됩니다.
           </p>
           <h3>업데이트</h3>
           <p>
@@ -274,34 +276,37 @@
         <section id="signin">
           <h2>서비스 로그인</h2>
           <p>
-            트레이 아이콘을 우클릭해 <b>설정</b>을 열면 계정 목록에서 서비스별로 로그인·로그아웃할 수
-            있습니다. 로그인한 서비스만 트레이 툴팁·위젯·통계에 나타납니다.
+            트레이 아이콘을 우클릭해 <b>설정</b>을 열면 계정 목록에서 서비스별 연결 상태를 확인하고 필요하면
+            로그인할 수 있습니다. 연결된 서비스의 사용량은 위젯과 통계에서 확인할 수 있습니다.
           </p>
           <h3>Claude</h3>
           <p>
-            앱 안에서 claude.ai 로그인 창이 열리며, 로그인을 완료하면 세션이 자동으로 저장됩니다.
-            세션은 OS 애플리케이션 데이터 폴더의 사용자별 파일에 저장되고, Windows에서는 DPAPI(사용자
-            범위)로 암호화되어 다른 사용자·오프라인 디스크·복사된 백업에서 복호화할 수 없습니다.
+            Claude Code CLI(<code>claude</code>)를 설치하고 로그인해야 합니다. 로그인이 필요하면 설정 계정 목록의 <b>CLI 로그인 열기</b> 버튼이 <code>claude auth login</code>를 실행하고, 로그인은 CLI가 처리합니다. 사용량은
+            <code>claude -p "/usage" --output-format json</code> 출력에서 읽고 로그인 상태는
+            <code>claude auth status --json</code>으로 확인합니다. SessionMeter는 Claude의 쿠키·세션을 읽거나 저장하지 않습니다.
           </p>
           <p>
             Claude 요금제는 Max 5x가 Max로, Max 20x가 Ultra로 이름이 바뀌었으며, 설정 창과 통계 창에는
             새 이름으로 표시됩니다. Ultra처럼 5시간 세션 한도가 없는 요금제에서는 사용량 응답에 5시간
             한도가 없으면 주간 한도만 표시합니다.
           </p>
+          <div class="note">
+            Claude 사용량은 CLI의 <code>/usage</code> 출력에 의존합니다. CLI 업데이트로 출력 형식이 바뀌면 조회가 실패할 수
+            있습니다.
+          </div>
           <h3>Codex</h3>
           <p>
-            설정에서 <b>Codex 로그인</b>을 선택하면 앱 본체와 분리된 전용 창에서 ChatGPT 로그인 화면이 열립니다.
-            로그인 창에 문제가 발생해도 트레이·설정·위젯은 계속 동작합니다. 로그인 후
-            `chatgpt.com` 세션을 비동기로 캡처하고 OAuth bearer로 검증해 저장한 뒤, Codex 구독의 5시간 세션과 주간 한도를 위젯·통계에 표시합니다.
-            `primary_window`와 `secondary_window` 중 `limit_window_seconds`가 `18000`(5시간)·`604800`(주간)인 창을 사용하며,
+            Codex CLI(<code>codex</code>)를 설치하고 로그인해야 합니다. 로그인이 필요하면 설정 계정 목록의 <b>CLI 로그인 열기</b> 버튼이 <code>codex login</code>를 실행하고, 로그인은 CLI가 처리합니다. 사용량은
+            <code>codex app-server</code>의 <code>account/rateLimits/read</code> 응답에서 읽고 로그인 상태는
+            <code>codex login status</code>로 확인합니다. Codex 구독의 5시간 세션과 주간 한도를 위젯·통계에 표시하며,
             5시간 세션 한도가 없는 요금제(예: ChatGPT Pro)에서는 주간 한도가 기본 창이 됩니다.
-            OpenAI API 토큰 사용량·비용과 추가 모델별 한도는 표시하지 않습니다.
+            OpenAI API 토큰 사용량·비용과 추가 모델별 한도는 표시하지 않습니다. SessionMeter는 ChatGPT의 쿠키·세션·토큰을
+            읽거나 저장하지 않습니다.
           </p>
           <div class="note">
-            Codex 사용량 조회는 비공개 `chatgpt.com` 엔드포인트에 의존합니다. 로그인 쿠키 또는 응답 구조가
-            바뀌면 세션이 만료되거나 조회가 실패할 수 있으며, 이 경우 설정에서 다시 로그인합니다.
+            <code>codex app-server</code>는 CLI의 실험적 인터페이스라 CLI 업데이트에 따라 동작이 바뀔 수 있습니다.
           </div>
-          <h3>Gemini</h3>
+<h3>Gemini</h3>
           <p>
             Gemini 로그인은 <b>별도의 프로세스로 격리된 창</b>에서 진행됩니다. 이렇게 하면 Google
             로그인 페이지에 문제가 있어도 앱 본체(트레이·위젯·다른 서비스)는 영향을 받지 않습니다.
@@ -312,14 +317,19 @@
             기능입니다. Google이 임베드 브라우저 로그인을 정책적으로 제한하므로, 로그인이 실패하거나
             페이지 구조 변경으로 수치가 달라질 수 있습니다.
           </div>
-          <h3>Antigravity IDE</h3>
+          <h3>Grok</h3>
           <p>
-            Antigravity IDE는 로그인이 <b>따로 필요 없습니다</b>. 로컬에 설치된 Antigravity IDE가
-            실행 중이면 SessionMeter가 자동으로 감지해 연동하고, 설정 창 계정 목록에 <b>실행 중</b>
-            상태로 표시됩니다. IDE를 종료하면 연동도 함께 해제됩니다.
+            Grok CLI(<code>grok</code>)를 설치하고 로그인해야 합니다. 로그인이 필요하면 설정 계정 목록의 <b>CLI 로그인 열기</b> 버튼이 <code>grok login</code>를 실행하고, 로그인은 CLI가 처리합니다. 사용량은
+            <code>grok usage --json</code> 출력에서 읽으며, 위젯·통계 창에 질의 사용량과 초기화 시각이 표시됩니다.
+            초기화 시각은 롤링 창을 기준으로 추정합니다. SessionMeter는 Grok의 쿠키·세션을 읽거나 저장하지 않습니다.
+          </p>
+          <h3>Antigravity</h3>
+          <p>
+            Antigravity는 <code>agy</code> CLI를 설치해 두면 <code>agy -p "/usage" --output-format json</code>으로 조회합니다.
+            앱 안에 로그인 창은 없으며, 해당 CLI에 로그인되어 있지 않으면 CLI 쪽에서 로그인합니다.
           </p>
           <p>
-            Antigravity IDE는 <b>Gemini 모델군</b>과 <b>Claude/GPT 모델군</b>의 쿼터를 따로
+            Antigravity는 <b>Gemini 모델군</b>과 <b>Claude/GPT 모델군</b>의 쿼터를 따로
             제공합니다. Antigravity 위젯은 두 모델군의 5시간·주간 사용량을 선택한 위젯 스타일로
             모델군마다 한 번씩 <b>동시에</b> 표시하므로 전환할 필요가 없습니다. 컴팩트 스타일은 두
             모델군을 좌우로, 상세 스타일은 위아래로 나란히 놓습니다. 통계 창에도 두 모델군의
@@ -336,22 +346,20 @@
                     <div class="aw-sub">you@example.com</div>
                     <span class="aw-chip aw-chip-plan" style="margin-top:4px;display:inline-block;">Claude Pro</span>
                   </div>
-                  <button class="aw-btn" type="button">로그아웃</button>
                 </div>
                 <div class="aw-row">
-                  <div class="aw-name">Codex</div>
-                  <button class="aw-btn" type="button">로그인</button>
+                  <div>
+                    <div class="aw-name">Codex</div>
+                    <div class="aw-sub">Codex CLI 로그인 필요</div>
+                  </div>
+                  <button class="aw-btn" type="button">CLI 로그인 열기</button>
                 </div>
                 <div class="aw-row">
                   <div class="aw-name">Gemini</div>
                   <button class="aw-btn" type="button">로그아웃</button>
                 </div>
                 <div class="aw-row">
-                  <div>
-                    <div class="aw-name">Antigravity</div>
-                    <div class="aw-sub">you@example.com</div>
-                  </div>
-                  <span class="aw-chip aw-chip-running">실행 중</span>
+                  <div class="aw-name">Antigravity</div>
                 </div>
               </div>
             </div>
@@ -362,20 +370,7 @@
         <section id="tray-icon">
           <h2>트레이 아이콘 읽는 법</h2>
           <p>
-            트레이 아이콘 위에 마우스를 올리면 로그인한 각 서비스의 이름과 남은 사용량, 초기화까지
-            남은 시간이 툴팁으로 표시됩니다. 남은 사용량은 다음 색상 기준으로 해석합니다.
-          </p>
-          <table>
-            <thead><tr><th>상태</th><th>의미(남은 사용량 기준)</th></tr></thead>
-            <tbody>
-              <tr><td><span class="swatch" style="background:rgb(34,197,94)"></span>여유(녹색)</td><td>50% 이상 남음</td></tr>
-              <tr><td><span class="swatch" style="background:rgb(234,179,8)"></span>주의(노랑)</td><td>20% ~ 50% 남음</td></tr>
-              <tr><td><span class="swatch" style="background:rgb(239,68,68)"></span>경고(빨강)</td><td>20% 미만 남음</td></tr>
-            </tbody>
-          </table>
-          <p>
-            사용량은 설정한 갱신 주기마다 자동으로 갱신되며, 설정에서 표시 기준(남은 사용량 / 사용한
-            사용량)을 바꿀 수 있습니다.
+            트레이 아이콘 위에 마우스를 올리면 앱 이름과 버전이 표시됩니다.
           </p>
         </section>
 
@@ -412,10 +407,15 @@
           <h2>데스크톱 위젯</h2>
           <p>
             위젯은 테두리가 없는 떠 있는 창으로, 각 항목의 남은 사용량과 초기화까지 남은 시간을
-            보여 줍니다. 표시 내용에 맞춰 창 크기가 자동으로 맞춰지며, 로그인한
+            보여 줍니다. 표시 내용에 맞춰 창 크기가 자동으로 맞춰지며,
             <b>서비스마다 독립된 위젯 창</b>이 뜨고 제목표시줄에 서비스 이름이 표시됩니다.
             <b>항상 위</b>가 켜져 있으면 작업 표시줄에 나타나지 않고, 끄면 일반 창처럼 작업 표시줄과
             Alt+Tab 목록에 표시되어 다른 창에 가려져도 쉽게 다시 찾을 수 있습니다.
+          </p>
+          <p>
+            해당 CLI가 없거나 로그인이 필요한 서비스의 위젯은 사용량 대신 상태를 표시합니다. CLI가 없으면
+            설치 안내를, 로그인이 필요하면 <b>CLI 로그인 열기</b> 버튼을 표시하며(Claude 포함), 로그인을
+            마치면 다음 갱신 때 사용량으로 바뀝니다.
           </p>
           <p>
             컴팩트 위젯의 상단 더보기 메뉴는 위젯 패널 바로 아래에 붙어 열리며, 아래쪽 공간이 부족하면
@@ -425,7 +425,7 @@
           <p>
             아래 두 지표 예시는 Claude 위젯 기준입니다. Codex 위젯은 `limit_window_seconds`가 `604800`인
             주간 지표 하나만 표시하며 5시간 세션을 표시하지 않습니다. 5시간 한도가 없는 Claude 요금제(예:
-            Ultra)도 주간 지표 하나만 표시합니다.
+            Ultra)도 주간 지표 하나만 표시합니다. Grok 위젯은 질의 사용량 지표 하나와 초기화 시각을 표시합니다.
           </p>
           <div class="render-inline"><div style="display:inline-flex;flex-direction:row;width:205.938px;height:202.922px;padding-top:12px;padding-right:14px;padding-bottom:12px;padding-left:14px;border-radius:12px;background-color:rgb(255, 255, 255);color:rgb(24, 24, 27);font-family:&quot;Noto Sans&quot;, &quot;Noto Sans KR&quot;, system-ui, -apple-system, sans-serif;font-size:13px;font-weight:400;line-height:19.5px;text-align:start;box-shadow:rgba(0, 0, 0, 0.13) 0px 6px 20px 0px;"><div style="display:flex;flex-direction:column;gap:9px;width:177.938px;height:178.922px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><div style="display:flex;flex-direction:column;gap:3px;width:177.938px;height:31.5px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><div style="display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px;width:177.938px;height:19.5px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><span style="display:block;flex-direction:row;width:47.5312px;height:18px;color:rgb(24, 24, 27);font-size:12px;font-weight:400;line-height:18px;text-align:start;">이번 세션</span> <span style="display:block;flex-direction:row;width:27.8594px;height:19.5px;color:rgb(217, 119, 87);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;line-height:19.5px;text-align:start;">62%</span></div> <div style="display:block;flex-direction:row;width:177.938px;height:9px;border-radius:5px;background-color:rgb(226, 228, 234);color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;overflow:hidden;"><div style="display:block;flex-direction:row;width:110.312px;height:9px;border-radius:5px;background-image:linear-gradient(90deg, rgba(217, 119, 87, 0.85), rgb(217, 119, 87));color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;box-shadow:rgba(217, 119, 87, 0.4) 0px 0px 8px 0px;"></div></div></div> <div style="display:flex;flex-direction:column;gap:3px;width:177.938px;height:26.6875px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><div style="display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px;width:177.938px;height:19.6875px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><span style="display:block;flex-direction:row;width:44.3594px;height:16.7969px;color:rgb(90, 90, 100);font-size:11.2px;font-weight:400;line-height:16.8px;text-align:start;">주간 세션</span> <span style="display:block;flex-direction:row;width:28.125px;height:19.6875px;color:rgb(224, 164, 88);font-size:13.12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:19.68px;text-align:start;">39%</span></div> <div style="display:block;flex-direction:row;width:177.938px;height:4px;border-radius:5px;background-color:rgb(226, 228, 234);color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;overflow:hidden;"><div style="display:block;flex-direction:row;width:69.3906px;height:4px;border-radius:5px;background-color:rgb(224, 164, 88);color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"></div></div></div> <div style="display:grid;flex-direction:row;gap:8px;grid-template-columns:73.9688px 73.9688px;width:177.938px;height:102.734px;flex:1 1 0%;padding-top:8px;padding-right:10px;padding-bottom:8px;padding-left:10px;border-right:1px solid rgb(220, 222, 228);border-bottom:1px solid rgb(220, 222, 228);border-radius:10px;background-color:rgba(226, 228, 234, 0.4);color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><div style="display:flex;flex-direction:column;gap:4px;width:73.9688px;height:84.7344px;padding-right:8px;border-right:1px solid rgb(220, 222, 228);color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><div style="display:block;flex-direction:row;width:64.9688px;height:17.3906px;padding-bottom:2px;border-bottom:1px dashed rgb(220, 222, 228);color:rgb(90, 90, 100);font-size:9.6px;font-weight:700;line-height:14.4px;letter-spacing:0.384px;text-transform:uppercase;text-align:start;">이번 세션</div> <div style="display:flex;flex-direction:column;width:64.9688px;height:29.6719px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><span style="display:block;flex-direction:row;width:64.9688px;height:13.9219px;color:rgb(90, 90, 100);font-size:9.28px;font-weight:400;line-height:13.92px;text-align:start;">사용량</span> <span style="display:block;flex-direction:row;width:64.9688px;height:15.75px;color:rgb(217, 119, 87);font-size:13.12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:15.744px;text-align:start;">62%</span></div> <div style="display:flex;flex-direction:column;width:64.9688px;height:29.6719px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><span style="display:block;flex-direction:row;width:64.9688px;height:13.9219px;color:rgb(90, 90, 100);font-size:9.28px;font-weight:400;line-height:13.92px;text-align:start;">초기화 남은 시간</span> <span style="display:block;flex-direction:row;width:64.9688px;height:15.75px;color:rgb(24, 24, 27);font-size:13.12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:15.744px;text-align:start;">2시간 14분</span></div></div> <div style="display:flex;flex-direction:column;gap:4px;width:73.9688px;height:84.7344px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><div style="display:block;flex-direction:row;width:73.9688px;height:17.3906px;padding-bottom:2px;border-bottom:1px dashed rgb(220, 222, 228);color:rgb(90, 90, 100);font-size:9.6px;font-weight:700;line-height:14.4px;letter-spacing:0.384px;text-transform:uppercase;text-align:start;">주간 세션</div> <div style="display:flex;flex-direction:column;width:73.9688px;height:29.6719px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><span style="display:block;flex-direction:row;width:73.9688px;height:13.9219px;color:rgb(90, 90, 100);font-size:9.28px;font-weight:400;line-height:13.92px;text-align:start;">사용량</span> <span style="display:block;flex-direction:row;width:73.9688px;height:15.75px;color:rgb(224, 164, 88);font-size:13.12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:15.744px;text-align:start;">39%</span></div> <div style="display:flex;flex-direction:column;width:73.9688px;height:29.6719px;color:rgb(24, 24, 27);font-size:13px;font-weight:400;line-height:19.5px;text-align:start;"><span style="display:block;flex-direction:row;width:73.9688px;height:13.9219px;color:rgb(90, 90, 100);font-size:9.28px;font-weight:400;line-height:13.92px;text-align:start;">초기화 남은 시간</span> <span style="display:block;flex-direction:row;width:73.9688px;height:15.75px;color:rgb(24, 24, 27);font-size:13.12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:15.744px;text-align:start;">3일 6시간</span></div></div></div></div></div></div>
           <ul>
@@ -477,11 +477,11 @@
           </div>
           <h3>위젯 도킹과 배치 스타일</h3>
           <p>
-            설정 창의 <b>위젯 스타일 → 배치</b> 탭에서 <b>위젯 도킹</b>을 켜면 로그인한 서비스의
+            설정 창의 <b>위젯 스타일 → 배치</b> 탭에서 <b>위젯 도킹</b>을 켜면 사용할 수 있는 서비스의
             사용량이 <b>하나의 위젯 창 안에</b> 모입니다. 도킹 창은 창 하나로 드래그해 이동하며, 헤더 없이
             표시됩니다. 위젯을 <b>우클릭</b>하면 커서 근처에 위젯 메뉴(업데이트, 항상 위, 위치 잠금, 위젯
-            스타일, 통계, 설정)가 열립니다. 앱을 실행한 뒤에 새로 로그인한 서비스도 다음 갱신 주기에
-            자동으로 합류합니다.
+            스타일, 통계, 설정)가 열립니다. 앱을 실행한 뒤에 새로 사용할 수 있게 된 서비스(CLI 설치·로그인 완료)도 다음 갱신 주기에
+            자동으로 합류합니다. Claude·Codex·Gemini·Antigravity·Grok 다섯 서비스를 모두 한 창에 모을 수 있습니다.
           </p>
           <p>
             <b>배치 스타일</b>은 네 가지입니다. 어느 배치든 <b>열 개수</b>, 서비스별 <b>표시</b> 여부,
@@ -500,7 +500,7 @@
           <p>
             도킹 창의 <b>위젯 크기</b>, <b>투명도</b>, <b>항상 위</b>는 배치 탭에서 따로 설정하고, 도킹 창에
             포함된 서비스의 탭에서는 이 항목들이 비활성화됩니다. 도킹을 끄면 각 서비스가 다시 자기 창으로
-            돌아갑니다. 아래 그림은 앱의 실제 컴포넌트를 렌더한 것입니다(Claude·Codex·Gemini·Antigravity,
+            돌아갑니다. 아래 그림은 앱의 실제 컴포넌트를 렌더한 것입니다(Claude·Codex·Gemini·Antigravity 4개 서비스,
             예시 값).
           </p>
           <div class="style-gallery">
@@ -514,7 +514,7 @@
         <section id="stats">
           <h2>통계 창</h2>
           <p>
-            트레이 아이콘을 더블클릭하면 통계 창이 열립니다. 로그인한 서비스가 여러 개면 상단
+            트레이 아이콘을 더블클릭하면 통계 창이 열립니다. 표시할 서비스가 여러 개면 상단
             <b>탭</b>으로 구분됩니다. 각 탭에서 다음을 제공합니다.
           </p>
           <ul>
@@ -582,10 +582,10 @@
             <li><b>갱신 주기</b>: 1 / 5 / 10 / 15 / 30분.</li>
             <li><b>시작 시 실행</b>: 로그인 시 자동 실행 등록.</li>
             <li><b>알림</b>: 사용량 기준·초기화 알림.</li>
-            <li><b>계정</b>: Claude·Codex·Gemini는 로그인 상태와 로그인/로그아웃 버튼을 제공합니다.
-              Claude·Gemini는 가능한 경우 이름·이메일을, Codex는 응답이 제공하는 ChatGPT 플랜 식별자를
-              함께 표시합니다. Antigravity는 로그인 개념이 없어 IDE 실행 여부에 따라 <b>실행 중</b> 상태만
-              표시됩니다.</li>
+            <li><b>계정</b>: Claude·Codex·Grok는 CLI 로그인이 필요하면 <b>CLI 로그인 열기</b> 버튼을 표시하고,
+              CLI가 없으면 설치 안내를 표시합니다. Gemini는 로그인/로그아웃 버튼을 제공하며 로그아웃하면 앱이 보관한
+              세션을 삭제합니다. Claude는 이름·이메일·요금제를, Codex와 Grok는 요금제를 CLI 응답에서 확인해
+              표시합니다. Antigravity는 앱 안에 로그인 창이 없고 `agy` CLI로 조회할 수 없으면 상태만 표시합니다.</li>
           </ul>
           <p>
             위젯 관련 설정(스타일, 표시 기준, 크기, 투명도, 항상 위, 이동 잠금, 도킹·배치)은 <b>위젯 스타일</b>
@@ -607,7 +607,7 @@
                 <div class="aw-row">
                   <div>
                     <div class="aw-name">업데이트</div>
-                    <div class="aw-sub">현재 v1.4.0</div>
+                    <div class="aw-sub">현재 v2.3.0</div>
                   </div>
                   <button class="aw-btn" type="button">업데이트 확인</button>
                 </div>
@@ -621,20 +621,15 @@
           <h2>문제 해결</h2>
           <ul>
             <li><b>사용량이 표시되지 않음</b>: 설정에서 해당 서비스의 로그인 상태를 확인하고, 필요하면
-              다시 로그인합니다.</li>
-            <li><b>세션 만료</b>: 서비스 세션이 만료되면 다시 로그인해야 합니다.</li>
+              다시 로그인합니다. Claude·Codex·Grok·Antigravity는 해당 CLI(<code>claude</code>·<code>codex</code>·
+              <code>grok</code>·<code>agy</code>)가 설치되어 있고 터미널에서 실행되는지 확인합니다.</li>
+            <li><b>CLI 설치 안내가 표시됨</b>: PC에서 해당 CLI를 찾지 못한 경우입니다. CLI를 설치한 뒤 다음 갱신
+              주기까지 기다리거나 앱을 다시 시작합니다. SessionMeter는 CLI를 번들하지 않습니다.</li>
+            <li><b>CLI 업데이트 뒤 사용량이 갑자기 비어 있음</b>: CLI의 출력 형식이 바뀐 경우입니다. SessionMeter를
+              최신 버전으로 업데이트합니다.</li>
             <li><b>Gemini 로그인 화면이 뜨지 않거나 "안전하지 않은 브라우저" 안내가 나옴</b>:
               Google이 임베드 로그인을 제한하는 경우입니다. 창을 닫고 잠시 후 다시 시도합니다. 로그인
               창은 별도 프로세스라 실패해도 앱 본체는 계속 동작합니다.</li>
-            <li><b>Codex 사용량이 표시되지 않음</b>: ChatGPT 세션이 만료되었거나 비공개 사용량 응답이
-              변경된 경우입니다. 설정에서 Codex를 로그아웃한 뒤 다시 로그인합니다. OpenAI API 사용량과
-              비용은 지원 대상이 아닙니다.</li>
-            <li><b>Codex 로그인 완료 뒤 창이 닫히지 않음</b>: 로그인 창을 닫고 설정에서 다시 로그인합니다.
-              `v1.0.2`부터 세션 확인·쿠키 캡처에 각각 제한 시간을 적용하며, 앱 본체의 트레이·설정·위젯은 계속 동작합니다.</li>
-            <li><b>Antigravity가 "실행 중"으로 표시되지 않음</b>: Antigravity IDE가 실제로 실행
-              중인지 확인합니다. IDE의 로그인 포트·인증 토큰은 재시작마다 바뀌므로 SessionMeter가
-              매번 다시 탐색하며, IDE를 새로 켰다면 다음 갱신 주기까지 잠시 기다립니다. 현재 Windows
-              에서만 지원됩니다.</li>
             <li><b>트레이 아이콘이 보이지 않음</b>: Windows 작업 표시줄의 숨겨진 아이콘 영역(^)을
               확인합니다.</li>
             <li><b>수치가 갱신되지 않음</b>: 설정의 갱신 주기를 확인합니다. 갱신은 주기마다 자동으로
@@ -652,15 +647,15 @@
             라이선스 문서</a>에서 확인할 수 있습니다.
           </p>
           <p>
-            SessionMeter는 claude.ai·chatgpt.com·gemini.google.com의 비공식 엔드포인트와, 로컬에서 실행 중인
-            Antigravity IDE의 비공개 로컬 API를 사용하므로 언제든 동작이 바뀔 수 있습니다. 본인 계정의
-            세션(또는 본인 PC의 IDE)으로만 동작하며,
-            <a href="https://www.anthropic.com/legal/consumer-terms">Anthropic 약관</a>과
+            SessionMeter는 각 서비스 CLI의 출력(Claude·Codex·Grok·Antigravity)과 gemini.google.com의 비공식 화면 읽기(Gemini)에
+            의존하므로 언제든 동작이 바뀔 수 있습니다. 본인 계정과 본인 PC의 CLI로만 동작하며,
+            <a href="https://www.anthropic.com/legal/consumer-terms">Anthropic 약관</a>,
             <a href="https://openai.com/policies/terms-of-use/">OpenAI 이용약관</a>,
-            <a href="https://policies.google.com/terms">Google 약관</a>을 확인한 뒤 본인 책임으로
-            사용하십시오. 본 프로그램은 Anthropic·OpenAI·Google·Antigravity IDE 개발사와 제휴·후원·보증
+            <a href="https://policies.google.com/terms">Google 약관</a>,
+            <a href="https://x.ai/legal/terms-of-service">Grok 이용약관</a>을 확인한 뒤 본인 책임으로
+            사용하십시오. 본 프로그램은 Anthropic·OpenAI·Google·xAI·Antigravity 개발사와 제휴·후원·보증
             관계가 없으며, "Claude"·"Anthropic"은 Anthropic, PBC의, "Codex"·"ChatGPT"는 OpenAI의,
-            "Gemini"는 Google LLC의, "Antigravity"는 해당 개발사의 상표로 호환 대상을 설명하기 위해서만
+            "Gemini"는 Google LLC의, "Grok"은 xAI의, "Antigravity"는 해당 개발사의 상표로 호환 대상을 설명하기 위해서만
             사용되었습니다.
           </p>
         </section>
@@ -668,7 +663,7 @@
     </div>
 
     <footer>
-      <p>SessionMeter · MIT License · Anthropic·OpenAI·Google과 무관</p>
+      <p>SessionMeter · MIT License · Anthropic·OpenAI·Google·xAI와 무관</p>
       <p><a href="./privacy.html">개인정보 처리방침</a></p>
     </footer>
   </body>

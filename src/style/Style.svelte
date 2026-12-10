@@ -38,15 +38,15 @@
   let unlisteners: Array<() => void> = [];
 
   function placeholder(service: string): UsageSnapshot {
-    // Codex names its own windows; every other service falls back to Claude's window keys.
     const codex = service === "codex";
+    const grok = service === "grok";
     const resetIn = new Date(Date.now() + 4 * 86_400_000).toISOString();
     return {
       service_id: service,
       five_hour: { remaining: 54, utilization: 46, resets_at: new Date(Date.now() + 2 * 3600_000).toISOString() },
-      weekly_primary: { remaining: 35, utilization: 65, resets_at: resetIn },
-      primary_key: codex ? "codex-5h" : "five_hour",
-      secondary_key: codex ? "codex-weekly" : "seven_day",
+      weekly_primary: grok ? null : { remaining: 35, utilization: 65, resets_at: resetIn },
+      primary_key: grok ? "grok-usage" : codex ? "codex-5h" : "five_hour",
+      secondary_key: grok ? null : codex ? "codex-weekly" : "seven_day",
       buckets: [],
       organization_name: "",
       account_email: "",
@@ -56,7 +56,7 @@
     };
   }
 
-  const loggedIn = $derived(services.filter((x) => x.logged_in));
+  const widgetServices = $derived(services.filter((service) => service.widget_available));
 
   // Colour the preview + thumbnails to match the active service's brand.
   $effect(() => {
@@ -140,14 +140,14 @@
     } catch {
       return;
     }
-    const li = services.filter((x) => x.logged_in);
+    const available = widgetServices;
     // The "Placement" pseudo-tab is never a real service id, so it must never be treated as
     // "the active service went away" - otherwise every focus-triggered refresh (see
     // onFocusChanged below) would bounce the user back to the first service tab.
-    if (li.length && activeService !== LAYOUT_TAB && !li.some((x) => x.id === activeService)) {
-      selectTab(li[0].id);
+    if (available.length && activeService !== LAYOUT_TAB && !available.some((x) => x.id === activeService)) {
+      selectTab(available[0].id);
     }
-    await Promise.all(li.map(async (svc) => {
+    await Promise.all(available.map(async (svc) => {
       const previous = snaps[svc.id];
       try {
         const u = await getUsage(svc.id);
@@ -221,15 +221,15 @@
   // Show the saved order followed by any signed-in services that have yet to join the dock.
   const dockOrder = $derived.by(() => {
     const saved = s?.dock.order ?? [];
-    return [...saved, ...loggedIn.map((x) => x.id).filter((id) => !saved.includes(id))];
+    return [...saved, ...widgetServices.map((x) => x.id).filter((id) => !saved.includes(id))];
   });
   const previewMembers = $derived.by(() => {
     const settings = s;
     return settings ? dockOrder.filter((id) =>
-      loggedIn.some((service) => service.id === id) && widgetConfig(settings, id).visible,
+      widgetServices.some((service) => service.id === id) && widgetConfig(settings, id).visible,
     ) : [];
   });
-  const previewSnapshots = $derived(Object.fromEntries(loggedIn.map(({ id }) => [id, previewSnap(id)])));
+  const previewSnapshots = $derived(Object.fromEntries(widgetServices.map(({ id }) => [id, previewSnap(id)])));
 
   function saveDock(patch: DockConfigPatch) {
     if (!s) return;
@@ -299,11 +299,11 @@
 
 <div class="win">
   <TitleBar title={$t("widgetStyle.title")} />
-  {#if s === null || loggedIn.length === 0}
+  {#if s === null || widgetServices.length === 0}
     <main><div class="empty">{$t(s === null ? "common.loading" : "widgetStyle.noServices")}</div></main>
   {:else}
     <div class="tabs" role="tablist">
-      {#each loggedIn as svc (svc.id)}
+      {#each widgetServices as svc (svc.id)}
         <button
           class="tab"
           class:active={activeService === svc.id}
@@ -433,7 +433,7 @@
         </section>
       {/if}
 
-      {#each loggedIn.filter((x) => x.id === activeService) as svc (svc.id)}
+      {#each widgetServices.filter((x) => x.id === activeService) as svc (svc.id)}
         {@const wc = widgetConfig(s, svc.id)}
         {@const docked = isDockedMember(svc.id)}
         {@const uiScale = docked ? s.dock.ui_scale : wc.ui_scale}

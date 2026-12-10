@@ -17,16 +17,17 @@
   <p><a href="./">세션미터 사용 설명서 · SessionMeter guide</a></p>
   <section aria-labelledby="ko-title">
     <h1 id="ko-title">세션미터 개인정보 처리방침</h1>
-    <p>시행일 2026년 11월 24일</p>
+    <p>시행일 2026년 12월 10일</p>
 
     <h2>처리하는 정보</h2>
-    <p>세션미터는 사용자가 연결한 Claude, Codex, Gemini 계정의 구독 한도와 초기화 시각을 조회합니다. 서비스가 제공하는 계정 이름, 이메일 주소, 요금제를 설정 또는 통계 창에 표시할 수 있습니다. Antigravity IDE의 사용량은 로컬 IDE에서 읽으며, 연결할 수 없으면 설치된 agy CLI에 사용량 조회를 요청합니다.</p>
+    <p>세션미터는 사용자의 구독 한도와 초기화 시각을 조회합니다. Claude, Codex, Grok, Antigravity는 사용자 PC에 설치된 각 서비스의 CLI(claude, codex, grok, agy)를 실행하고 그 출력만 읽으며, Gemini는 사용자가 연결한 계정의 사용량 화면을 읽습니다. CLI가 제공하는 계정 이름, 이메일 주소, 요금제를 설정 또는 통계 창에 표시할 수 있습니다. 세션미터는 Claude, Codex, Grok, Antigravity의 쿠키, 세션, 인증 토큰, API 키를 읽거나 저장하지 않으며, 인증은 해당 CLI가 처리합니다.</p>
 
     <h2>저장 및 삭제</h2>
-    <p>설정과 사용 이력은 Windows 사용자 계정의 앱 데이터 폴더에 저장합니다. 사용 이력은 기본 30일 동안 유지됩니다. 앱이 보관하는 서비스 세션 파일은 Windows DPAPI로 현재 사용자 계정에 맞춰 암호화합니다. 연결을 해제하면 해당 서비스의 저장된 세션을 제거합니다. 남은 설정과 이력은 앱을 종료한 뒤 해당 앱 데이터 폴더에서 삭제할 수 있습니다.</p>
+    <p>설정과 사용 이력은 Windows 사용자 계정의 앱 데이터 폴더에 저장합니다. 사용 이력은 기본 30일 동안 유지됩니다. 앱이 보관하는 Gemini 세션 파일은 Windows DPAPI로 현재 사용자 계정에 맞춰 암호화합니다. 연결을 해제하면 저장된 Gemini 세션을 제거합니다. 남은 설정과 이력은 앱을 종료한 뒤 해당 앱 데이터 폴더에서 삭제할 수 있습니다.</p>
+    <p>Gemini 쿠키는 앱 데이터 폴더의 전용 WebView2 프로필에 보관합니다. 앱의 Gemini 세션 파일에는 로그인 여부를 나타내는 마커만 저장합니다. 각 CLI가 자체적으로 보관하는 로그인 정보는 해당 CLI의 정책에 따르며 세션미터는 접근하지 않습니다.</p>
 
     <h2>네트워크 통신</h2>
-    <p>로그인과 사용량 조회는 해당 서비스에 연결합니다. 변경 이력은 GitHub에서 읽을 수 있으며, GitHub 배포판은 GitHub에 새 버전을 확인합니다. Microsoft Store판 업데이트는 Microsoft Store가 관리합니다. 앱 개발자는 분석 도구를 사용하거나 구독 사용량, 계정 정보, 사용 이력을 수집하지 않습니다.</p>
+    <p>세션미터가 직접 접속하는 곳은 Gemini 로그인과 사용량 조회, GitHub(변경 이력 조회)뿐입니다. Claude, Codex, Grok, Antigravity의 서버 통신은 사용자가 설치한 해당 CLI가 수행하며 세션미터는 그 통신에 관여하지 않습니다. 변경 이력은 GitHub에서 읽을 수 있으며, GitHub 배포판은 GitHub에 새 버전을 확인합니다. Microsoft Store판 업데이트는 Microsoft Store가 관리합니다. 앱 개발자는 분석 도구를 사용하거나 구독 사용량, 계정 정보, 사용 이력을 수집하지 않습니다.</p>
 
     <h2>문의</h2>
     <p>앱의 데이터 처리에 관한 문의는 <a href="https://github.com/soma0sd/Session-Meter/issues">프로젝트 문의 게시판</a>을 이용해 주십시오. 공개 게시물에 계정 정보나 세션 파일을 첨부하지 마십시오.</p>
@@ -34,16 +35,17 @@
 
   <section lang="en" aria-labelledby="en-title">
     <h1 id="en-title">SessionMeter Privacy Policy</h1>
-    <p>Effective November 24, 2026</p>
+    <p>Effective December 10, 2026</p>
 
     <h2>Data the app processes</h2>
-    <p>SessionMeter retrieves subscription limits and reset times for Claude, Codex, and Gemini accounts you connect. It may display the account name, email address, and plan provided by a service. SessionMeter reads Antigravity usage from the local IDE or requests usage data from the installed agy CLI when the IDE is unavailable.</p>
+    <p>SessionMeter retrieves your subscription limits and reset times. For Claude, Codex, Grok, and Antigravity, it runs the CLI you installed on your PC (claude, codex, grok, agy) and reads only its output. For Gemini, it reads the usage page of the account you connect. It may display the account name, email address, and plan reported by a CLI. SessionMeter does not read or store cookies, sessions, authentication tokens, or API keys for Claude, Codex, Grok, or Antigravity; each CLI handles its own authentication.</p>
 
     <h2>Storage and deletion</h2>
-    <p>SessionMeter stores settings and usage history in your Windows user profile. Usage history is kept for 30 days by default. Windows DPAPI encrypts saved service session files for the current Windows user. Signing out of a service removes its saved session. You can delete remaining settings and history from the app data folder after closing the app.</p>
+    <p>SessionMeter stores settings and usage history in your Windows user profile. Usage history is kept for 30 days by default. Windows DPAPI encrypts the saved Gemini session file for the current Windows user. Signing out of Gemini removes its saved session. You can delete remaining settings and history from the app data folder after closing the app.</p>
+    <p>Gemini cookies are kept in a dedicated WebView2 profile in the app data folder. The app's Gemini session file stores only a sign-in marker. Credentials that each CLI keeps for itself are governed by that CLI, and SessionMeter does not access them.</p>
 
     <h2>Network activity</h2>
-    <p>SessionMeter connects to each linked service for sign-in and quota retrieval. It can read release notes from GitHub. The GitHub edition checks GitHub for updates, and Microsoft Store manages updates for its edition. The developer does not use analytics or collect subscription usage, account details, or usage history from the app.</p>
+    <p>SessionMeter itself connects only to Gemini (sign-in and usage retrieval) and to GitHub (release notes). Network communication for Claude, Codex, Grok, and Antigravity is performed by the CLI you installed, not by SessionMeter. The GitHub edition checks GitHub for updates, and Microsoft Store manages updates for its edition. The developer does not use analytics or collect subscription usage, account details, or usage history from the app.</p>
 
     <h2>Contact</h2>
     <p>Use the <a href="https://github.com/soma0sd/Session-Meter/issues">project issue tracker</a> for questions about data handling. Keep account information and session files out of public posts.</p>

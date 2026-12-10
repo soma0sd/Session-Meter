@@ -107,6 +107,7 @@ export const serviceColors: Record<string, { m1: string; m2: string }> = {
   codex: { m1: "16 185 129", m2: "59 130 246" },
   gemini: { m1: "66 133 244", m2: "167 85 247" },
   antigravity_ide: { m1: "20 184 166", m2: "139 92 246" },
+  grok: { m1: "148 163 184", m2: "226 232 240" },
 };
 
 export function colorsFor(service: string): { m1: string; m2: string } {
@@ -123,6 +124,7 @@ export const serviceIcons: Record<string, string> = {
   codex: `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.1 8 1.8l5 2.3v7.8L8 14.2l-5-2.3Z"/><path d="m5.5 6.2 2.5 1.4 2.5-1.4M8 7.6v3"/></svg>`,
   gemini: `<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><path d="M8 1.5Q8 8 14.5 8Q8 8 8 14.5Q8 8 1.5 8Q8 8 8 1.5Z"/></svg>`,
   antigravity_ide: `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 10.5 8 3.5l5.8 7"/><path d="M4.6 13.2 8 9l3.4 4.2"/></svg>`,
+  grok: `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5"/><path d="M2 14 14 2"/></svg>`,
 };
 
 export function iconFor(service: string): string {

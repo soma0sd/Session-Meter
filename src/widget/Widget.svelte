@@ -59,6 +59,7 @@
     codex: "Codex",
     gemini: "Gemini",
     antigravity_ide: "Antigravity",
+    grok: "Grok",
   };
 
   // Which service this widget window monitors, derived from its window label

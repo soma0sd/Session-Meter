@@ -8,12 +8,13 @@
   import { initWindow } from "../lib/appinit";
   import { applyTheme, type Theme } from "../lib/theme";
   import TitleBar from "../lib/TitleBar.svelte";
+  import UsageStatus from "../lib/UsageStatus.svelte";
   import {
     getSettings,
     setSettings,
     getEffectiveLocale,
     getServicesStatus,
-    openLoginWindow,
+    signIn,
     clearSession,
     openStyleWindow,
     setAutostart,
@@ -93,13 +94,12 @@
           updateInfo = e.payload;
         }),
         await listen<UsageSnapshot>("usage://updated", ({ payload }) => {
-          if (payload.service_id !== "antigravity_ide") return;
           const status = services.find((svc) => svc.id === payload.service_id);
           if (!status) return;
-          status.email = payload.account_email;
           status.subscription = payload.subscription;
+          status.org_name = payload.organization_name;
+          status.email = payload.account_email;
           status.live_status = payload.status;
-          status.antigravity_source = payload.antigravity_source;
         }),
       );
       // Show the latest settings and signed-in state whenever the window regains focus.
@@ -172,23 +172,20 @@
     }
   }
 
-  async function signIn(service: string) {
-    signingIn = service;
+  async function signInGemini() {
+    signingIn = "gemini";
     try {
-      await openLoginWindow(service);
+      await signIn("gemini");
     } catch {
-      // Login for this service may not be available yet (e.g. Gemini before sign-in).
+      /* preview */
     } finally {
-      // The login window is now open (Claude); capture is driven by Rust and a
-      // `session://changed` event refreshes the account list. Reset the button so it never
-      // sticks in "waiting" if the user cancels the login window.
       signingIn = null;
     }
   }
 
-  async function signOut(service: string) {
+  async function signOutGemini() {
     try {
-      await clearSession(service);
+      await clearSession();
     } catch {
       /* preview */
     }
@@ -244,26 +241,13 @@
     <h2>{$t("settings.section.account")}</h2>
     {#each services as svc (svc.id)}
       {#if svc.id === "antigravity_ide"}
-        <!-- No login/logout: monitoring is fully automatic (see service::has_session). This
-             row is purely informational - current reachability + whatever account identity
-             the IDE's local API happens to expose (best-effort, may be empty). -->
         <div class="account">
           <div class="acct">
             <span class="acct-name">{svc.name}</span>
-            {#if svc.email}<span class="acct-email">{svc.email}</span>{/if}
-            {#if svc.subscription}<span class="acct-sub">{svc.subscription}</span>{/if}
           </div>
-          <span class="status-pill" class:on={svc.live_status === "ok"}>
-            {#if svc.live_status === "ok" && svc.antigravity_source}
-              {$t(svc.antigravity_source === "ide" ? "settings.antigravityIde" : "settings.antigravityCli")}
-            {:else if svc.live_status === "not_running"}
-              {$t("settings.antigravityWaiting")}
-            {:else if svc.live_status}
-              {$t("common.usageUnavailable")}
-            {:else}
-              {$t("common.loading")}
-            {/if}
-          </span>
+          {#if svc.live_status !== "ok"}
+            <span class="status-pill"><UsageStatus service={svc.id} status={svc.live_status || null} /></span>
+          {/if}
         </div>
       {:else}
         <div class="account">
@@ -273,19 +257,22 @@
               {@const account = svc.email || (svc.org_name && svc.org_name !== svc.name ? svc.org_name : "")}
               {#if account}<span class="acct-email">{account}</span>{/if}
               {#if svc.subscription}<span class="acct-sub">{svc.subscription}</span>{/if}
-            {:else}
+            {:else if svc.id === "gemini"}
               <span class="acct-email">{$t("settings.signedOut")}</span>
+            {:else}
+              <div class="acct-email"><UsageStatus service={svc.id} status={svc.live_status || null} /></div>
             {/if}
           </div>
-          {#if svc.logged_in}
-            <button class="btn" onclick={() => signOut(svc.id)}>{$t("settings.signOut")}</button>
-          {:else}
-            <button
-              class="btn primary"
-              onclick={() => signIn(svc.id)}
-              disabled={signingIn === svc.id}>
-              {signingIn === svc.id ? $t("settings.signingIn") : $t("settings.signIn")}
-            </button>
+          {#if svc.id === "gemini"}
+            {#if svc.logged_in}
+              <button class="btn" onclick={signOutGemini}>{$t("settings.signOut")}</button>
+            {:else}
+              <button class="btn primary" onclick={signInGemini} disabled={signingIn === "gemini"}>
+                {$t(signingIn === "gemini" ? "settings.signingIn" : "settings.signIn")}
+              </button>
+            {/if}
+          {:else if svc.logged_in && svc.live_status !== "ok"}
+            <div class="status-pill"><UsageStatus service={svc.id} status={svc.live_status || null} /></div>
           {/if}
         </div>
       {/if}
@@ -584,10 +571,6 @@
     background: rgb(var(--fg-muted) / 0.16);
     color: rgb(var(--fg-muted));
     white-space: nowrap;
-  }
-  .status-pill.on {
-    background: rgb(var(--ok) / 0.16);
-    color: rgb(var(--ok));
   }
   .btn {
     padding: 6px 13px;

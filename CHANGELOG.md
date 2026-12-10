@@ -3,6 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를
 따르며, 버전은 [SemVer](https://semver.org/lang/ko/)를 따릅니다. 항목은 마이너 버전 단위로 묶습니다.
 
+## [2.3.0] - 2026-12-10
+
+### Added
+
+- Grok 사용량을 추가했습니다. Grok CLI로 질의 사용량과 초기화 시각을 조회해 위젯과 통계에 표시합니다. 초기화 시각은 롤링 창을 기준으로 추정합니다.
+
+### Changed
+
+- Claude, Codex, Antigravity 사용량을 각 서비스의 CLI(`claude`, `codex`, `agy`)로 조회하도록 변경했습니다. 이 서비스들의 웹 로그인 창과 쿠키·세션 저장을 제거했으며, 설치된 CLI와 CLI 로그인이 필요합니다. 로그인이 필요하면 "CLI 로그인 열기" 버튼이 각 CLI의 로그인 명령을 실행합니다. Gemini는 기존과 같습니다.
+
 ## [2.2.1] - 2026-12-07
 
 ### Fixed
