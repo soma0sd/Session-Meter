@@ -18,12 +18,9 @@ export interface Bucket {
   resets_at: string;
 }
 
-export type UsageStatus = "ok" | "unauthorized" | "not_running" | "error";
-
-type AntigravitySource = "ide" | "cli";
+export type UsageStatus = "ok" | "unauthorized" | "not_running" | "not_installed" | "not_logged_in" | "error";
 
 export interface UsageSnapshot {
-  antigravity_source?: AntigravitySource;
   service_id: string;
   /** Legacy field name for the provider's primary headline window. Not always a 5-hour window. */
   five_hour: WindowUsage | null;
@@ -137,14 +134,13 @@ export interface ServiceStatus {
   id: string;
   name: string;
   logged_in: boolean;
+  widget_available: boolean;
   org_name: string;
   email: string;
   /** Plan / subscription (e.g. "Claude Ultra", "Gemini Pro"). */
   subscription: string;
-  /** Last snapshot's status ("ok" | "not_running" | "unauthorized" | ""), for services (like
-   *  Antigravity) where `logged_in` alone doesn't say whether it's currently reachable. */
-  live_status: string;
-  antigravity_source?: AntigravitySource;
+  /** Last snapshot status, or empty before the first query completes. */
+  live_status: UsageStatus | "";
 }
 
 export interface UpdateInfo {
@@ -232,6 +228,22 @@ function mockUsage(service?: string): UsageSnapshot {
       status: "ok",
     };
   }
+  if (service === "grok") {
+    const bucket = b("grok-usage", "Grok usage", 25, 2 * 3600_000);
+    return {
+      service_id: "grok",
+      five_hour: { remaining: bucket.remaining, utilization: bucket.utilization, resets_at: bucket.resets_at },
+      weekly_primary: null,
+      primary_key: bucket.key,
+      secondary_key: null,
+      buckets: [bucket],
+      organization_name: "Grok",
+      account_email: "",
+      subscription: "SuperGrok",
+      fetched_at: iso(0),
+      status: "ok",
+    };
+  }
   const buckets = [
     b("five_hour", "5-hour session", 62, 2 * 3600_000),
     b("seven_day", "Weekly (7 days)", 88, 4 * 86_400_000),
@@ -268,6 +280,7 @@ function mockSettings(): Settings {
       codex: widget(),
       gemini: widget(),
       antigravity_ide: widget(),
+      grok: widget(),
     },
     notify: { enabled: true, session_threshold: 80, weekly_threshold: 80, on_reset: true },
     history_retention_days: 30,
@@ -325,21 +338,16 @@ export const getSessionStatus = (service?: string) =>
   }));
 export const getServicesStatus = () =>
   call<ServiceStatus[]>("get_services_status", undefined, () => [
-    { id: "claude", name: "Claude", logged_in: true, org_name: "Preview Org", email: "you@example.com", subscription: "Claude Max", live_status: "ok" },
-    { id: "codex", name: "Codex", logged_in: true, org_name: "Codex", email: "", subscription: "ChatGPT Plus", live_status: "ok" },
-    { id: "gemini", name: "Gemini", logged_in: true, org_name: "Gemini", email: "you@example.com", subscription: "Gemini Pro", live_status: "ok" },
-    { id: "antigravity_ide", name: "Antigravity", logged_in: true, org_name: "", email: "", subscription: "", live_status: "ok", antigravity_source: "ide" },
+    { id: "claude", name: "Claude", logged_in: true, widget_available: true, org_name: "Preview Org", email: "you@example.com", subscription: "Claude Max", live_status: "ok" },
+    { id: "codex", name: "Codex", logged_in: true, widget_available: true, org_name: "Codex", email: "", subscription: "ChatGPT Plus", live_status: "ok" },
+    { id: "gemini", name: "Gemini", logged_in: true, widget_available: true, org_name: "Gemini", email: "you@example.com", subscription: "Gemini Pro", live_status: "ok" },
+    { id: "antigravity_ide", name: "Antigravity", logged_in: true, widget_available: true, org_name: "", email: "", subscription: "", live_status: "ok" },
+    { id: "grok", name: "Grok", logged_in: true, widget_available: true, org_name: "Grok", email: "", subscription: "SuperGrok", live_status: "ok" },
   ]);
-export const openLoginWindow = (service?: string) =>
-  call<void>("open_login_window", { service }, () => undefined);
-export const captureSession = (service?: string) =>
-  call<SessionStatus>("capture_session", { service }, () => ({
-    logged_in: true,
-    org_name: "Preview Org",
-    email: "you@example.com",
-  }));
-export const clearSession = (service?: string) =>
-  call<void>("clear_session", { service }, () => undefined);
+export const signIn = (service: string) =>
+  call<void>("sign_in", { service }, () => undefined);
+export const clearSession = () =>
+  call<void>("clear_session", { service: "gemini" }, () => undefined);
 
 // --- windows / widget ---
 export const openSettingsWindow = () =>
@@ -371,7 +379,7 @@ export const setDockMoveLock = (locked: boolean) =>
 /** The services the docked window shows right now, in placement order. In the browser preview
  *  (`widget.html?mode=dock`) this is a fixed sample so the grid can be looked at. */
 export const getDockMembers = () =>
-  call<string[]>("get_dock_members", undefined, () => ["claude", "codex", "gemini", "antigravity_ide"]);
+  call<string[]>("get_dock_members", undefined, () => ["claude", "codex", "gemini", "antigravity_ide", "grok"]);
 
 // --- system ---
 export const setAutostart = (enabled: boolean) =>

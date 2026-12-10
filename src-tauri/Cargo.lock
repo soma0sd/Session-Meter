@@ -3604,10 +3604,12 @@ dependencies = [
 
 [[package]]
 name = "sessionmeter"
-version = "2.2.1"
+version = "2.3.0"
 dependencies = [
  "ab_glyph",
- "base64 0.22.1",
+ "chrono",
+ "iana-time-zone",
+ "regex",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -3624,8 +3626,6 @@ dependencies = [
  "time",
  "tiny-skia",
  "tokio",
- "url",
- "webview2-com",
  "windows",
  "wry",
 ]

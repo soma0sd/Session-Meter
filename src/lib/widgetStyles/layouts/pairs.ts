@@ -1,4 +1,4 @@
-import type { UsageSnapshot } from "../../ipc";
+import type { UsageSnapshot, UsageStatus } from "../../ipc";
 import { colorsFor, iconFor } from "../types";
 
 /** One drawable unit of a placement layout: a service, or - for Antigravity - one of its two
@@ -15,6 +15,7 @@ export interface LayoutUnit {
   primary: { utilization: number; resetsAt: string } | null;
   secondary: { utilization: number; resetsAt: string } | null;
   loaded: boolean;
+  status: UsageStatus | null;
 }
 
 const NAMES: Record<string, string> = {
@@ -22,6 +23,7 @@ const NAMES: Record<string, string> = {
   codex: "Codex",
   gemini: "Gemini",
   antigravity_ide: "Antigravity",
+  grok: "Grok",
 };
 
 function win(w: { utilization: number; resets_at: string } | null | undefined) {
@@ -54,6 +56,7 @@ export function toUnits(cells: Array<{ service: string; snap: UsageSnapshot | nu
           primary: bucketWin(snap, `${g.id}-5h`),
           secondary: bucketWin(snap, `${g.id}-weekly`),
           loaded: true,
+          status: "ok",
         });
       }
       continue;
@@ -68,6 +71,7 @@ export function toUnits(cells: Array<{ service: string; snap: UsageSnapshot | nu
       primary: ready && snap ? win(snap.five_hour) : null,
       secondary: ready && snap && snap.secondary_key ? win(snap.weekly_primary) : null,
       loaded: ready,
+      status: snap?.status ?? null,
     });
   }
   return out;

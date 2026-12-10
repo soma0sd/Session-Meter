@@ -60,7 +60,6 @@ pub fn effective_locale(language: &str) -> &'static str {
         .unwrap_or("en")
 }
 
-#[allow(dead_code)]
 pub fn bucket_label(loc: &str, key: &str, fallback: &str) -> String {
     lookup(loc, &format!("bucket.{key}"))
         .unwrap_or(fallback)

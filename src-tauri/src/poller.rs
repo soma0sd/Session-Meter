@@ -8,10 +8,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tokio::sync::watch;
 
-use crate::api::{self, UsageSnapshot};
 use crate::error::AppError;
+use crate::service;
 use crate::state::AppState;
-use crate::{service, usage};
 
 const CHECK_STEP_SECS: u64 = 5;
 const SESSION_CHECK_INTERVAL: Duration = Duration::from_secs(60);
@@ -28,46 +27,30 @@ fn interval_secs(app: &AppHandle) -> u64 {
 }
 
 async fn poll_once(app: &AppHandle) {
-    let Some(client) = app.try_state::<AppState>().map(|s| s.client.clone()) else {
-        return;
-    };
-    for &svc in service::all() {
-        match service::refresh(app, svc, &client).await {
-            Ok(snapshot) => eprintln!(
-                "[cg] poll ok: service='{}' org='{}' buckets={} primary={:?}",
-                svc,
-                snapshot.organization_name,
-                snapshot.buckets.len(),
-                snapshot.five_hour.as_ref().map(|window| window.remaining)
-            ),
-            Err(AppError::NoSession) => {}
-            Err(AppError::NotRunning) => {
-                let placeholder = UsageSnapshot {
-                    service_id: svc.to_string(),
-                    five_hour: None,
-                    weekly_primary: None,
-                    primary_key: None,
-                    secondary_key: None,
-                    buckets: Vec::new(),
-                    organization_name: String::new(),
-                    account_email: String::new(),
-                    subscription: String::new(),
-                    fetched_at: api::now_iso(),
-                    status: "not_running".to_string(),
-                    antigravity_source: None,
-                };
-                usage::apply_snapshot(app, placeholder);
-            }
-            Err(error) => {
-                eprintln!("[cg] poll error ({svc}): {error}");
-                if svc == service::ANTIGRAVITY_IDE {
-                    usage::mark_status(app, svc, "error");
+    let polls: Vec<_> = service::all()
+        .iter()
+        .map(|&id| {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                match service::refresh(&app, id).await {
+                    Ok(snapshot) => {
+                        eprintln!("[cg] poll ok: {id}, {} buckets", snapshot.buckets.len())
+                    }
+                    Err(
+                        AppError::NoSession
+                        | AppError::Unauthorized
+                        | AppError::NotInstalled
+                        | AppError::NotRunning,
+                    ) => {}
+                    Err(error) => eprintln!("[cg] poll error ({id}): {error}"),
                 }
-            }
-        }
+            })
+        })
+        .collect();
+    for poll in polls {
+        let _ = poll.await;
     }
 }
-
 pub fn start(app: &AppHandle) {
     start_session_maintenance(app);
     let app = app.clone();
@@ -104,7 +87,6 @@ fn start_session_maintenance(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         #[cfg(windows)]
         let _power_notification = power_notification;
-        let client = app.state::<AppState>().client.clone();
         // The immediate startup poll already refreshes sessions. Maintenance checks later,
         // independently of the usage interval, and wakes early after sleep or hibernation.
         let first_periodic_check = Instant::now() + service::SESSION_REFRESH_INTERVAL;
@@ -122,11 +104,9 @@ fn start_session_maintenance(app: &AppHandle) {
             } else {
                 None
             };
-            for svc in service::SESSION_SERVICES {
-                match service::keep_session_alive(&app, svc, &client, resumed_at).await {
-                    Ok(()) | Err(AppError::NoSession) => {}
-                    Err(error) => eprintln!("[cg] session refresh error ({svc}): {error}"),
-                }
+            match service::keep_session_alive(&app, resumed_at).await {
+                Ok(()) | Err(AppError::NoSession) => {}
+                Err(error) => eprintln!("[cg] Gemini session refresh error: {error}"),
             }
         }
     });

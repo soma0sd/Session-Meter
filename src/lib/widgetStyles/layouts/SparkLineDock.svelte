@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { UsageSnapshot } from "../../ipc";
   import ServiceIcon from "../ServiceIcon.svelte";
+  import UsageStatus from "../../UsageStatus.svelte";
   import SparkLine from "../SparkLine.svelte";
   import type { DisplayMode } from "../types";
   import type { LayoutUnit } from "./pairs";
@@ -34,6 +35,8 @@
           primaryLabel=""
           secondaryLabel=""
           historySource={unit.id === unit.service && unit.primary ? snapshots[unit.service] ?? undefined : undefined} />
+      {:else if unit.status && unit.status !== "ok"}
+        <div class="status"><UsageStatus service={unit.service} status={unit.status} /></div>
       {/if}
     </div>
   {/each}
@@ -51,4 +54,5 @@
     align-items: center;
     gap: 5px;
   }
+  .status { font-size: 0.7rem; }
 </style>

@@ -6,6 +6,7 @@
   import { initWindow } from "../lib/appinit";
   import { applyTheme, type Theme } from "../lib/theme";
   import TitleBar from "../lib/TitleBar.svelte";
+  import UsageStatus from "../lib/UsageStatus.svelte";
   import {
     getUsage,
     getHistory,
@@ -40,7 +41,7 @@
   let historyRequest = 0;
   let serviceRequest = 0;
 
-  const loggedIn = $derived(services.filter((x) => x.logged_in));
+  const availableServices = $derived(services.filter((svc) => svc.id !== "gemini" || svc.logged_in));
 
   async function loadHistory() {
     const request = ++historyRequest;
@@ -82,10 +83,7 @@
     await loadService();
   }
 
-  // Re-read the logged-in service list (on focus and on sign-in/out) so a service that signed in
-  // elsewhere - or that was missed by an early startup fetch (the stats webview can load before
-  // the app state is ready, unlike the style window it did not re-fetch) - appears as a tab. The
-  // active tab keeps its data; only switch if the current service is no longer logged in.
+  // Refresh the service tabs when authentication or window focus changes.
   async function refreshServices() {
     let next: ServiceStatus[];
     try {
@@ -94,9 +92,8 @@
       return;
     }
     services = next;
-    const li = services.filter((x) => x.logged_in);
-    if (li.length && !li.some((x) => x.id === activeService)) {
-      await switchService(li[0].id);
+    if (availableServices.length && !availableServices.some((svc) => svc.id === activeService)) {
+      await switchService(availableServices[0].id);
     }
   }
 
@@ -281,9 +278,9 @@
 <div class="win">
   <TitleBar title={$t("stats.title")} />
   <main>
-  {#if loggedIn.length > 1}
+  {#if availableServices.length > 1}
     <div class="tabs" role="tablist">
-      {#each loggedIn as svc (svc.id)}
+      {#each availableServices as svc (svc.id)}
         <button
           class="tab"
           class:active={activeService === svc.id}
@@ -294,7 +291,7 @@
     </div>
   {/if}
 
-  {#if snap && (snap.organization_name || snap.account_email || snap.subscription)}
+  {#if snap?.status === "ok" && (snap.organization_name || snap.account_email || snap.subscription)}
     <div class="org">
       <span class="org-name">{snap.organization_name || activeServiceName()}</span>
       {#if snap.subscription}
@@ -306,17 +303,11 @@
     </div>
   {/if}
 
-  {#if snap === null}
-    <div class="empty">{$t("common.loading")}</div>
-  {:else if snap.status !== "ok"}
+  {#if !snap || snap.status !== "ok"}
     <div class="empty">
-      {snap.status === "unauthorized"
-        ? $t("common.sessionExpired")
-        : snap.status === "not_running"
-          ? $t("common.antigravityNotRunning")
-          : snap.status === "error"
-            ? $t("common.usageUnavailable")
-            : $t("common.notLoggedIn")}
+      {#key activeService}
+        <UsageStatus service={activeService} status={snap?.status ?? null} />
+      {/key}
     </div>
   {:else}
     <section class="cards">

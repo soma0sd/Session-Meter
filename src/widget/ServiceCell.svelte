@@ -3,6 +3,7 @@
   import WidgetStyle from "../lib/widgetStyles/WidgetStyle.svelte";
   import AntigravityPair from "../lib/widgetStyles/AntigravityPair.svelte";
   import ServiceIcon from "../lib/widgetStyles/ServiceIcon.svelte";
+  import UsageStatus from "../lib/UsageStatus.svelte";
   import { DEFAULT_STYLE, catalogEntry, colorsFor, iconFor, isIconLine } from "../lib/widgetStyles/types";
   import type { UsageSnapshot, WidgetConfig } from "../lib/ipc";
 
@@ -16,6 +17,7 @@
     codex: "Codex",
     gemini: "Gemini",
     antigravity_ide: "Antigravity",
+    grok: "Grok",
   };
 
   let {
@@ -77,17 +79,9 @@
       {/if}
     </div>
   {/if}
-  {#if snap === null}
-    <div class="empty">{$t("common.loading")}</div>
-  {:else if snap.status !== "ok"}
+  {#if !snap || snap.status !== "ok"}
     <div class="empty">
-      {snap.status === "unauthorized"
-        ? $t("common.sessionExpired")
-        : snap.status === "not_running"
-          ? $t("common.antigravityNotRunning")
-          : snap.status === "error"
-            ? $t("common.usageUnavailable")
-            : $t("common.notLoggedIn")}
+      <UsageStatus {service} status={snap?.status ?? null} />
     </div>
   {:else}
     <div class="body">

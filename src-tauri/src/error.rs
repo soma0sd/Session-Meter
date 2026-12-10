@@ -7,18 +7,20 @@ pub enum AppError {
     Unauthorized,
     #[error("not signed in")]
     NoSession,
-    #[error("Antigravity IDE not running")]
+    #[error("Antigravity CLI unavailable")]
     NotRunning,
-    #[error("network error: {0}")]
-    Http(String),
+    #[error("CLI not installed")]
+    NotInstalled,
+    #[error("CLI timed out")]
+    CliTimeout,
     #[error("unexpected response: {0}")]
     Parse(String),
     #[error("{0}")]
     Other(String),
 }
 
-impl From<reqwest::Error> for AppError {
-    fn from(e: reqwest::Error) -> Self {
-        AppError::Http(e.to_string())
+impl AppError {
+    pub fn cli_io(error: std::io::Error) -> Self {
+        AppError::Other(format!("CLI process I/O failed: {error}"))
     }
 }
