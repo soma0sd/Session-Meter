@@ -31,7 +31,14 @@ pub fn fetch(authenticated: &mut Option<bool>) -> Result<UsageSnapshot, AppError
 
     let usage = cli::run(
         CLAUDE,
-        &["-p", "/usage", "--output-format", "json"],
+        // No session file: Codex Desktop imports saved Claude sessions as chats.
+        &[
+            "-p",
+            "/usage",
+            "--no-session-persistence",
+            "--output-format",
+            "json",
+        ],
         QUERY_TIMEOUT,
     )?;
     usage.require_success(CLAUDE)?;
