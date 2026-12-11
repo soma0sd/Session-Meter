@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.3.2] - 2026-12-11
+
+### Fixed
+
+- Claude usage polls (`claude -p "/usage"`) no longer leave a Claude Code session file per poll, which Codex Desktop imported as a new chat each time; fixed with `--no-session-persistence`.
+
 ## [2.3.1] - 2026-12-10
 
 ### Security

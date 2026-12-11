@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를
 따르며, 버전은 [SemVer](https://semver.org/lang/ko/)를 따릅니다. 항목은 마이너 버전 단위로 묶습니다.
 
+## [2.3.2] - 2026-12-11
+
+### Fixed
+
+- Claude 사용량 조회(`claude -p "/usage"`)가 조회마다 Claude Code 세션 파일을 남기고, Codex 데스크톱 앱이 이를 대화로 가져와 목록에 계속 쌓이던 문제를 `--no-session-persistence`로 해결했습니다.
+
 ## [2.3.1] - 2026-12-10
 
 ### Security
