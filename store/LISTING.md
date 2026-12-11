@@ -6,7 +6,7 @@
 - 분류 · 유틸리티 및 도구
 - 설명 · 세션미터는 Claude, Codex, Gemini, Antigravity IDE, Grok의 구독 한도와 초기화 시각을 Windows 트레이, 데스크톱 위젯, 통계 창에서 표시합니다. 위젯은 서비스별로 표시하거나 하나의 창에 모아 배치할 수 있습니다. 통계에서 사용 이력을 조회하고, 정해 둔 사용률에 도달하면 Windows 알림을 받을 수 있습니다.
 - 연결 · Claude, Codex, Grok, Antigravity 조회에는 PC에 설치되어 로그인된 해당 CLI(claude, codex, grok, agy)가 필요하며, 세션미터는 CLI를 실행해 출력만 읽고 해당 서비스의 쿠키나 인증 토큰을 저장하지 않습니다. Gemini 조회에는 Google 계정 로그인이 필요합니다. 서비스 사업자가 제공하는 공식 앱이나 공식 연동은 아닙니다.
-- 새로운 기능 · 의존성 보안 업데이트를 반영했습니다.
+- 새로운 기능 · Claude 사용량 조회가 더 이상 Claude Code 세션 기록을 남기지 않아, Codex 앱 대화 목록에 항목이 계속 쌓이던 문제를 해결했습니다.
 
 ## English
 
@@ -14,31 +14,31 @@
 - Category · Utilities & tools
 - Description · SessionMeter displays subscription quotas and reset times for Claude, Codex, Gemini, Antigravity IDE, and Grok. Open a widget for each service or arrange multiple services in one desktop window. The statistics window shows usage history, and Windows notifications alert you at selected usage thresholds.
 - Connections · Viewing Claude, Codex, Grok, or Antigravity quota requires the matching CLI (claude, codex, grok, agy) installed and signed in on your PC. SessionMeter runs the CLI and reads only its output; it does not store those services' cookies or authentication tokens. Gemini requires signing in with your Google account. This is an independent app and uses unofficial integrations.
-- Release notes · Applied dependency security updates.
+- Release notes · Fixed Claude usage checks leaving Claude Code session records, which caused chats to pile up in the Codex app.
 
 ## 日本語
 
 - Product name: SessionMeter
 - Description: Claude、Codex、Gemini、Antigravity IDE、Grok のサブスクリプション使用枠とリセット時刻を、Windows のタスクトレイ、デスクトップウィジェット、統計ウィンドウで確認できます。ウィジェットを1つのウィンドウにまとめ、使用履歴を確認し、設定した使用率に達すると通知を受け取れます。Claude、Codex、Grok、Antigravity には、PC にインストールしてログイン済みの各 CLI（claude、codex、grok、agy）が必要で、SessionMeter は CLI を実行して出力のみを読み取り、これらのサービスの Cookie や認証トークンは保存しません。Gemini には Google アカウントでのログインが必要です。SessionMeter は非公式の連携を使用する独立したアプリです。
-- Release notes: 依存ライブラリのセキュリティ更新を反映しました。
+- Release notes: Claude の使用量取得で Claude Code のセッション記録が残らなくなり、Codex アプリの会話一覧に項目が増え続ける問題を修正しました。
 
 ## 简体中文
 
 - Product name: SessionMeter
 - Description: 在 Windows 系统托盘、桌面小组件和统计窗口中查看 Claude、Codex、Gemini、Antigravity IDE 和 Grok 的订阅配额及重置时间。可以将小组件合并到同一窗口、查看用量历史，并在达到设定的使用比例时收到通知。Claude、Codex、Grok 和 Antigravity 需要在电脑上安装并登录各自的 CLI（claude、codex、grok、agy），SessionMeter 只运行 CLI 并读取其输出，不会保存这些服务的 Cookie 或身份验证令牌。Gemini 需要使用 Google 账户登录。SessionMeter 是一款使用非官方集成的独立应用。
-- Release notes: 已应用依赖项安全更新。
+- Release notes: 修复了 Claude 用量查询会留下 Claude Code 会话记录、导致 Codex 应用对话列表不断增加的问题。
 
 ## Deutsch
 
 - Product name: SessionMeter
 - Description: Zeige Abonnementkontingente und Zurücksetzungszeiten für Claude, Codex, Gemini, Antigravity IDE und Grok im Windows-Infobereich, in Desktop-Widgets und in der Statistik an. Gruppiere Widgets in einem Fenster, sieh dir den Nutzungsverlauf an und lass dich bei festgelegten Grenzwerten benachrichtigen. Für Claude, Codex, Grok und Antigravity wird die jeweilige auf dem PC installierte und angemeldete CLI (claude, codex, grok, agy) benötigt; SessionMeter führt die CLI aus, liest nur deren Ausgabe und speichert keine Cookies oder Authentifizierungstoken dieser Dienste. Für Gemini ist eine Anmeldung mit dem Google-Konto nötig. SessionMeter ist eine unabhängige App mit inoffiziellen Integrationen.
-- Release notes: Sicherheitsupdates für Abhängigkeiten wurden übernommen.
+- Release notes: Behoben: Die Claude-Nutzungsabfrage hinterlässt keine Claude-Code-Sitzungsdaten mehr, die sich als Chats in der Codex-App ansammelten.
 
 ## Español
 
 - Product name: SessionMeter
 - Description: Consulta las cuotas de suscripción y los horarios de restablecimiento de Claude, Codex, Gemini, Antigravity IDE y Grok en la bandeja de Windows, los widgets del escritorio y la ventana de estadísticas. Agrupa los widgets en una ventana, revisa el historial de uso y recibe avisos al alcanzar los umbrales configurados. Claude, Codex, Grok y Antigravity requieren la CLI correspondiente (claude, codex, grok, agy) instalada e iniciada en el PC; SessionMeter ejecuta la CLI, lee solo su salida y no guarda cookies ni tokens de autenticación de esos servicios. Gemini requiere iniciar sesión con la cuenta de Google. SessionMeter es una aplicación independiente con integraciones no oficiales.
-- Release notes: Se aplicaron actualizaciones de seguridad de las dependencias.
+- Release notes: Se corrigió que la consulta de uso de Claude dejara registros de sesión de Claude Code, que se acumulaban como chats en la app de Codex.
 
 ## 공통 정보
 
