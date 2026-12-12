@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.3.4] - 2026-12-12
+
+### Fixed
+
+- Fixed the Claude cell often showing "usage temporarily unavailable". The `/usage` query now has a 60-second limit, and a temporary query failure keeps the previous values for about 10 minutes (three refresh intervals if longer), unless a usage reset has passed.
+
 ## [2.3.3] - 2026-12-12
 
 ### Fixed

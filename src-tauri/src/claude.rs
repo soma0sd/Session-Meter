@@ -1,6 +1,7 @@
 //! Claude Code subscription usage and account status.
 
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveTime, SecondsFormat, TimeZone, Utc};
 use regex::Regex;
@@ -10,6 +11,10 @@ use crate::api::{quota_snapshot, Bucket, UsageSnapshot};
 use crate::cli::{self, QUERY_TIMEOUT};
 use crate::error::AppError;
 use crate::service::CLAUDE;
+
+/// `/usage` also summarizes the local session transcripts, so it usually takes several seconds
+/// and can pass `QUERY_TIMEOUT` on a machine with a large history under load.
+const USAGE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub fn fetch(authenticated: &mut Option<bool>) -> Result<UsageSnapshot, AppError> {
     let status = cli::run(CLAUDE, &["auth", "status", "--json"], QUERY_TIMEOUT)?;
@@ -36,10 +41,12 @@ pub fn fetch(authenticated: &mut Option<bool>) -> Result<UsageSnapshot, AppError
             "-p",
             "/usage",
             "--no-session-persistence",
+            // Without this every poll also starts the user's MCP servers.
+            "--strict-mcp-config",
             "--output-format",
             "json",
         ],
-        QUERY_TIMEOUT,
+        USAGE_TIMEOUT,
     )?;
     usage.require_success(CLAUDE)?;
     let payload = cli::decode(&usage.stdout, CLAUDE)?;

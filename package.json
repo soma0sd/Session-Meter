@@ -1,6 +1,6 @@
 {
   "name": "sessionmeter",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "description": "Claude, Codex, Gemini, Antigravity, and Grok usage tray, widget, and stats for the desktop",
   "type": "module",
   "license": "MIT",

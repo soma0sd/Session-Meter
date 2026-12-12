@@ -108,6 +108,7 @@ pub async fn refresh(app: &AppHandle, service: &str) -> Result<UsageSnapshot, Ap
     let _refresh = lock.lock().await;
     let was_visible = has_widget(app, service);
     let was_logged_in = has_session(app, service);
+    let started = Instant::now();
     let (result, authenticated) = tokio::task::spawn_blocking(move || {
         let mut authenticated = None;
         let result = match id {
@@ -135,16 +136,10 @@ pub async fn refresh(app: &AppHandle, service: &str) -> Result<UsageSnapshot, Ap
     }
     match &result {
         Ok(snapshot) => crate::usage::apply_snapshot(app, snapshot.clone()),
-        Err(error) => crate::usage::mark_status(
-            app,
-            id,
-            match error {
-                AppError::Unauthorized => "unauthorized",
-                AppError::NotInstalled => "not_installed",
-                AppError::NotRunning => "not_running",
-                _ => "error",
-            },
-        ),
+        Err(AppError::Unauthorized) => crate::usage::mark_status(app, id, "unauthorized"),
+        Err(AppError::NotInstalled) => crate::usage::mark_status(app, id, "not_installed"),
+        Err(AppError::NotRunning) => crate::usage::mark_status(app, id, "not_running"),
+        Err(error) => crate::usage::fail_transient(app, id, error, started.elapsed()),
     }
     let logged_in = has_session(app, service);
     let widget_changed = was_visible != has_widget(app, service);
