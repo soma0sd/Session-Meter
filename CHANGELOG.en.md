@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.3.3] - 2026-12-12
+
+### Fixed
+
+- Fixed Claude's remaining weekly quota across all models appearing stuck at 100% after the Claude CLI added a day counter (for example, `day 5 of 7`) to its `/usage` output.
+
 ## [2.3.2] - 2026-12-11
 
 ### Fixed
@@ -464,6 +470,7 @@ All notable changes to this project are documented here. The format is based on
   single instance.
 - **claude.ai session-cookie usage source**. The session is stored encrypted with Windows DPAPI.
 
+[2.3.3]: https://github.com/soma0sd/Session-Meter/releases/tag/v2.3.3
 [0.4]: https://github.com/soma0sd/Session-Meter/releases
 [0.3]: https://github.com/soma0sd/Session-Meter/releases
 [0.2]: https://github.com/soma0sd/Session-Meter/releases

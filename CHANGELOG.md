@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를
 따르며, 버전은 [SemVer](https://semver.org/lang/ko/)를 따릅니다. 항목은 마이너 버전 단위로 묶습니다.
 
+## [2.3.3] - 2026-12-12
+
+### Fixed
+
+- Claude CLI의 `/usage` 출력에 주간 한도의 경과 일수(예: `day 5 of 7`)가 추가되면서, 전체 모델의 주간 잔여 사용량이 100%로 표시되던 문제를 수정했습니다.
+
 ## [2.3.2] - 2026-12-11
 
 ### Fixed
@@ -419,6 +425,7 @@
 - **다크/라이트/시스템 테마**, 한국어·영어 UI(OS 언어 자동 감지), 시작 시 자동 실행, 단일 인스턴스.
 - **claude.ai 세션 쿠키 기반 사용량 조회**. 세션은 Windows DPAPI로 암호화 저장.
 
+[2.3.3]: https://github.com/soma0sd/Session-Meter/releases/tag/v2.3.3
 [0.4]: https://github.com/soma0sd/Session-Meter/releases
 [0.3]: https://github.com/soma0sd/Session-Meter/releases
 [0.2]: https://github.com/soma0sd/Session-Meter/releases
