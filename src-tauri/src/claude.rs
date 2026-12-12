@@ -91,7 +91,8 @@ fn parse_usage<Tz: TimeZone>(
     zone: Option<&str>,
 ) -> Result<UsageSnapshot, AppError> {
     static LINE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^(Current .+?):\s*(\d+)% used\s*·\s*resets\s+(.+)$").unwrap()
+        // The CLI puts extra segments before the reset time, such as "day 5 of 7".
+        Regex::new(r"^(Current [^:]+):\s*(\d+)% used\b(?:.*·\s*resets\s+(.+))?$").unwrap()
     });
     let mut buckets: Vec<Bucket> = Vec::new();
     for line in text.lines() {
@@ -117,15 +118,22 @@ fn parse_usage<Tz: TimeZone>(
             label,
             remaining: 100 - utilization,
             utilization,
-            resets_at: parse_reset(&fields[3], now, zone).unwrap_or_default(),
+            resets_at: fields
+                .get(3)
+                .and_then(|reset| parse_reset(reset.as_str(), now, zone))
+                .unwrap_or_default(),
         });
     }
-    if buckets.is_empty() {
+    // A per-model window alone must not stand in for the account limit.
+    if !buckets
+        .iter()
+        .any(|bucket| bucket.key == "five_hour" || bucket.key == "seven_day")
+    {
         return Err(AppError::Parse("Claude usage windows missing".into()));
     }
     buckets.sort_by(|a, b| a.key.cmp(&b.key));
     let mut snapshot = quota_snapshot(CLAUDE, buckets);
-    if snapshot.primary_key.as_deref() != Some("five_hour") {
+    if snapshot.secondary_key.as_deref() != Some("seven_day") {
         snapshot.weekly_primary = None;
         snapshot.secondary_key = None;
     }
@@ -225,6 +233,33 @@ mod tests {
         assert_eq!(snapshot.secondary_key.as_deref(), Some("seven_day"));
         assert_eq!(snapshot.buckets[0].resets_at, "2026-12-11T04:00:00Z");
         assert_eq!(snapshot.buckets[1].resets_at, "2027-12-01T04:00:00Z");
+    }
+
+    #[test]
+    fn extra_segments_before_the_reset_keep_the_window() {
+        let result = "Current week (all models): 51% used · day 5 of 7 · resets Dec 14, 1pm (Asia/Seoul)\nCurrent week (Fable): 0% used · resets Dec 14, 1pm (Asia/Seoul)";
+        let snapshot = parse_usage(result, &now(), Some("Asia/Seoul")).unwrap();
+        assert_eq!(snapshot.primary_key.as_deref(), Some("seven_day"));
+        assert_eq!(snapshot.five_hour.unwrap().remaining, 49);
+        assert_eq!(snapshot.buckets[0].resets_at, "2026-12-14T04:00:00Z");
+    }
+
+    #[test]
+    fn model_window_alone_is_a_parse_error() {
+        assert!(matches!(
+            parse_usage("Current week (Fable): 0% used", &now(), None),
+            Err(AppError::Parse(_))
+        ));
+    }
+
+    #[test]
+    fn model_window_does_not_replace_a_missing_account_weekly_window() {
+        let result = "Current session: 12% used · resets 1pm (Asia/Seoul)\nCurrent week (Fable): 0% used · resets Dec 14, 1pm (Asia/Seoul)";
+        let snapshot = parse_usage(result, &now(), Some("Asia/Seoul")).unwrap();
+        assert_eq!(snapshot.primary_key.as_deref(), Some("five_hour"));
+        assert!(snapshot.secondary_key.is_none());
+        assert!(snapshot.weekly_primary.is_none());
+        assert_eq!(snapshot.buckets[1].key, "seven_day_fable");
     }
 
     #[test]
