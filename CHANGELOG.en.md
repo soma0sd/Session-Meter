@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.3.5] - 2026-12-16
+
+### Fixed
+
+- Fixed a browser sign-in page opening repeatedly when Antigravity usage was queried without an internet connection. If the token server cannot be reached, the app now skips that query without running `agy`.
+- When a query fails because `agy` started a browser sign-in, Antigravity queries now pause for 30 minutes, so an expired sign-in no longer keeps opening the page.
+
 ## [2.3.4] - 2026-12-12
 
 ### Fixed
