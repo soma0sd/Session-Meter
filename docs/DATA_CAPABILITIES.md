@@ -71,6 +71,7 @@ Claude·Codex·Grok·Antigravity는 앱이 저장하는 쿠키·세션·토큰�
   쿠키 저장 방식과 같은 보안 경계
 - **세션 수명**: Gemini 로그아웃 시 해당 파일 삭제. 릴리스 빌드는 원시 출력·응답을 디스크에 저장하지 않음
 
-앱이 직접 접속하는 곳은 Gemini 사용량 조회, 업데이트 확인(GitHub판), 변경 이력 조회뿐이며 그 외 사용 데이터를
+앱이 직접 접속하는 곳은 Gemini 사용량 조회, 업데이트 확인(GitHub판), 변경 이력 조회,
+Antigravity 조회 전 연결 확인(`oauth2.googleapis.com`, 계정 정보·토큰 미포함)뿐이며 그 외 사용 데이터를
 수집하거나 전송하지 않습니다. Claude·Codex·Grok·Antigravity의 서버 통신은 해당 CLI가 수행합니다. 사용 전 각
 서비스와 CLI의 이용약관을 확인하고 본인 계정과 본인 PC의 CLI로만 사용해야 합니다.

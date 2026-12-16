@@ -24,7 +24,7 @@ pub fn set_working_dir(dir: PathBuf) {
 
 /// The fixed working directory, created on demand; the temp dir when none was set or it cannot
 /// be created. Never the inherited current directory.
-fn working_dir() -> PathBuf {
+pub fn working_dir() -> PathBuf {
     let dir = WORKING_DIR.get().cloned().unwrap_or_else(std::env::temp_dir);
     if std::fs::create_dir_all(&dir).is_ok() {
         dir
@@ -73,6 +73,10 @@ pub fn auth_rejected(message: &str) -> bool {
 
 pub fn decode(text: &str, program: &str) -> Result<Value, AppError> {
     serde_json::from_str(text).map_err(|_| AppError::Parse(format!("invalid {program} JSON")))
+}
+
+pub fn installed(program: &str) -> bool {
+    executable(program).is_some()
 }
 
 fn executable(program: &str) -> Option<PathBuf> {

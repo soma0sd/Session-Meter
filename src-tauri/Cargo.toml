@@ -1,6 +1,6 @@
 [package]
 name = "sessionmeter"
-version = "2.3.4"
+version = "2.3.5"
 description = "Claude, Codex, Gemini, Antigravity, and Grok usage tray, widget, and stats for the desktop"
 authors = ["soma0sd"]
 license = "MIT"
@@ -31,7 +31,7 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["r
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "gzip", "blocking"] }
 tokio = { version = "1", features = ["time", "sync"] }
 
 tiny-skia = "0.11"
