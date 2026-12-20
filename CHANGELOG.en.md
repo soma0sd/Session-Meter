@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to
 [Semantic Versioning](https://semver.org/), and entries are grouped by minor version.
 
+## [2.3.6] - 2026-12-20
+
+### Fixed
+
+- Fixed a Windows Terminal window flashing on screen roughly every 15 minutes. When 15 minutes had passed since its last update check, the Antigravity CLI (`agy`) started a background updater whose child process opened a new console window. The app now ends that updater right after a usage query. To let `agy` still update itself, it is left alone once every 24 hours, and a window may show once on that run.
+
 ## [2.3.5] - 2026-12-16
 
 ### Fixed
