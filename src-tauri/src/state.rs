@@ -10,6 +10,7 @@ use crate::notify::NotifyState;
 
 /// Shared application state managed by Tauri.
 pub struct AppState {
+    pub refresh_slots: Mutex<HashMap<String, crate::poller::Slot>>,
     pub news_client: reqwest::Client,
     pub cli_sessions: Mutex<HashMap<&'static str, bool>>,
     pub settings: Mutex<Settings>,
@@ -37,6 +38,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(settings: Settings) -> Self {
         Self {
+            refresh_slots: Mutex::new(HashMap::new()),
             news_client: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .connect_timeout(std::time::Duration::from_secs(10))

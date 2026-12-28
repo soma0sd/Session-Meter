@@ -44,14 +44,9 @@ pub fn get_usage(state: State<'_, AppState>, service: Option<String>) -> Option<
 }
 
 #[tauri::command]
-pub async fn refresh_now(
-    app: AppHandle,
-    service: Option<String>,
-) -> Result<UsageSnapshot, String> {
+pub async fn refresh_now(app: AppHandle, service: Option<String>) -> Result<UsageSnapshot, String> {
     let service = crate::service::normalize(service.as_deref());
-    crate::service::refresh(&app, &service)
-        .await
-        .map_err(|e| e.to_string())
+    crate::poller::refresh_now(&app, &service).await
 }
 
 /// Usage history within the retention window, optionally narrowed to "24h"/"7d"/"30d".
